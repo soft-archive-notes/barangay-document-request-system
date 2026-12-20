@@ -1,7 +1,6 @@
 <?php
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
-require_once __DIR__ . "/../config/verification.php";
 require_once __DIR__ . "/../config/document.php";
 
 if (function_exists("enforce_session_timeout")) {
@@ -26,13 +25,6 @@ if (!$r) {
 
 log_action($pdo, "opened certificate", $r["request_number"]);
 
-// Lazily issue verification fields for approved legacy rows too. If the
-// schema has not been migrated yet, the certificate still renders without QR.
-$verifiedRow = verification_ensure_for_request($pdo, (int) $r["id"]);
-if ($verifiedRow !== null) {
-    $r = $verifiedRow;
-}
-
 $settings = get_settings($pdo);
 $barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Estefania";
 $city = trim((string) ($settings["city"] ?? "")) ?: "Bacolod City";
@@ -40,14 +32,7 @@ $addressLine = trim((string) ($settings["address_line"] ?? "")) ?: ($barangayNam
 $contactNumbers = trim((string) ($settings["contact_numbers"] ?? ""));
 $motto = trim((string) ($settings["motto"] ?? ""));
 $watermarkEnabled = ($settings["watermark_enabled"] ?? "1") === "1";
-$captain   = trim((string) ($r["captain_signatory"] ?? "")) ?: (trim((string) ($settings["captain_name"] ?? "")) ?: "HON. SAMPLE PUNONG BARANGAY");
-$signatureUrl = verification_signature_url_from_name((string) ($r["captain_signature_file"] ?? ""));
-$verificationCode = trim((string) ($r["verification_code"] ?? ""));
-$documentHash = trim((string) ($r["cert_document_hash"] ?? ""));
-$hasVerification = verification_code_is_valid($verificationCode)
-    && (bool) preg_match('/^[a-f0-9]{64}$/', $documentHash);
-$verifyUrl = $hasVerification ? verification_public_url(verification_base_url($settings), $verificationCode) : "";
-$fingerprintShort = $hasVerification ? verification_fingerprint_short($documentHash) : "";
+$captain   = trim((string) ($settings["captain_name"] ?? "")) ?: "HON. SAMPLE PUNONG BARANGAY";
 $members   = setting_lines((string) ($settings["council_members"] ?? ""));
 $sk        = trim((string) ($settings["sk_chair_name"] ?? ""));
 $secretary = trim((string) ($settings["secretary_name"] ?? ""));
@@ -135,14 +120,6 @@ function logo($file, $label) {
   .text { text-indent: .5in; text-align: justify; }
   .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
   .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
-  .captain-sign { display: block; max-height: .6in; max-width: 2.2in; margin: 0 auto 2px; object-fit: contain; }
-  .verify-block { display: flex; align-items: center; gap: 9px; width: 100%; max-width: 5in; margin: .22in 0 0 auto; padding-top: 7px; border-top: 1px solid #000; line-height: 1.28; }
-  .verify-qr { flex: none; width: .95in; height: .95in; padding: 3px; border: 1px solid #000; background: #fff; }
-  .verify-qr img, .verify-qr canvas { display: block; width: 100% !important; height: 100% !important; }
-  .verify-text { min-width: 0; font-size: 9px; text-align: left; overflow-wrap: anywhere; }
-  .verify-text strong { font-size: 10px; letter-spacing: 0.03em; }
-  .verify-fp { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: bold; letter-spacing: 0.05em; }
-  .verify-url { display: block; margin-top: 2px; font-size: 6.8px; line-height: 1.2; color: #333; word-break: break-all; }
   .sample { position: absolute; top: 45%; left: 0; width: 100%; text-align: center; transform: rotate(-35deg);
             font: bold 64px Arial, sans-serif; color: rgba(200,0,0,.18); pointer-events: none; }
   .print { display: block; width: 8.5in; margin: 0 auto; padding: 22px; font-size: 28px; }
@@ -190,37 +167,10 @@ function logo($file, $label) {
       <?php endforeach; ?>
 
       <div class="captain">
-        <?php if ($signatureUrl !== ""): ?><img class="captain-sign" src="<?= h($signatureUrl) ?>" alt="Punong Barangay signature"><?php endif; ?>
         <b><u><?= h($captain) ?></u></b><br>Punong Barangay
       </div>
-
-      <?php if ($hasVerification): ?>
-      <div class="verify-block">
-        <div class="verify-qr" id="verify-qr" data-url="<?= h($verifyUrl) ?>" aria-label="QR code to verify this certificate"></div>
-        <div class="verify-text">
-          <strong>DIGITALLY VERIFIED E-COPY</strong><br>
-          Scan the QR code to verify this certificate against the official barangay record. The short fingerprint below must match the verification page.<br>
-          Fingerprint: <span class="verify-fp"><?= h($fingerprintShort) ?></span>
-          <span class="verify-url"><?= h($verifyUrl) ?></span>
-        </div>
-      </div>
-      <?php endif; ?>
     </section>
   </div>
 </div>
-<?php if ($hasVerification): ?>
-<script src="../assets/vendor/qrcode.min.js"></script>
-<script>
-(function () {
-  var box = document.getElementById("verify-qr");
-  if (!box || typeof window.QRCode !== "function") { return; }
-  new window.QRCode(box, {
-    text: box.getAttribute("data-url") || "",
-    width: 104,
-    height: 104
-  });
-})();
-</script>
-<?php endif; ?>
 </body>
 </html>

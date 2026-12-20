@@ -8,7 +8,7 @@ Run on a local/staging database with synthetic data first, never with real resid
 ./tests/run.sh
 ```
 
-Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark/HTTPS site URL, CSV formula protection, clearance scope configuration, verification code format, fingerprint determinism/tamper sensitivity, canonical QR URLs, signature filename validation).
+Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark confirmation, CSV formula protection, clearance scope configuration, inert placeholders: no verification columns in `schema.sql` and no lookup in `verify.php`).
 
 ## Manual regression — public and staff flows
 
@@ -18,16 +18,16 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 2 | Status API failure | Block `api/office-status.php` or go offline, click Refresh | Shows "Unavailable" and call-the-office note, not "Open" |
 | 3 | Submit validation | Submit empty/invalid form; underage; Other without details | Client alert; server returns 422 if bypassed |
 | 4 | Non-clearance blocked | Craft POST to `api/submit-request.php` with `document_type=indigency` | HTTP 422 "This portal accepts Barangay Clearance requests only."; no row created |
-| 5 | Submit success | Complete valid Barangay Clearance request | Reference `CLR-YYYYMMDD-XXXXXX`, QR shown, row `pending`, `document_type=clearance` |
+| 5 | Submit success | Complete valid Barangay Clearance request | Reference `CLR-YYYYMMDD-XXXXXX`, claim-stub QR shown, row `pending`, `document_type=clearance` |
 | 6 | Submit rate limit | More than 8 POSTs same IP in 10 minutes | 429 "Too many requests..." |
 | 7 | Login fail/lockout | Wrong password 5+ times | Generic error; then 15-minute block message |
 | 8 | CSRF | POST without/with wrong token on login/dashboard/admin/settings/account | HTTP 403 "Invalid session token..." |
 | 9 | Auth guard | Open dashboard/certificate/admin/logs/settings without login | Redirect to staff login |
-| 10 | QR lookup | Scan claim QR over HTTPS with camera permission | Opens matching clearance request |
-| 11 | Certificate | Open approved request certificate | `BARANGAY CLEARANCE` title/wording, logos, sample watermark, reference line |
+| 10 | Claim-stub QR lookup | Scan claim QR over HTTPS with camera permission | Opens matching clearance request |
+| 11 | Certificate | Open approved request certificate | `BARANGAY CLEARANCE` title/wording, logos, sample watermark, reference line, Punong Barangay name from settings |
 | 12 | Certificate guard | Open certificate for pending/rejected or non-clearance id | 404 "Only approved requests can be printed." |
 | 13 | Idle timeout | Wait 30+ minutes then open dashboard | Redirect login with expired message |
-| 14 | XSS | Submit name/details containing `<script>` | Shown as escaped text everywhere (dashboard, tracking, certificate, verification, logs) |
+| 14 | XSS | Submit name/details containing `<script>` | Shown as escaped text everywhere (dashboard, tracking, certificate, logs) |
 | 15 | Logout | Click Log out | Session ended; protected pages redirect to login |
 
 ## Account lifecycle checks
@@ -65,8 +65,8 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | # | Test | Steps | Expected |
 |---|---|---|---|
 | 36 | Settings save | Admin updates barangay name/address/officials/contact and saves | Success; log `updated barangay settings`; values persist |
-| 37 | Certificate uses settings | Print clearance after changing settings | Header/address/contacts/motto/officials/body reflect new values; reference printed |
-| 38 | Watermark guards | Fresh install print; uncheck watermark without confirm; then check confirm and disable | Fresh print shows `SAMPLE - NOT VALID`; missing confirm rejected; confirmed disable removes mark from new prints/verification |
+| 37 | Certificate uses settings | Print clearance after changing settings | Header/address/contacts/motto/officials/body reflect new values; reference printed; Punong Barangay name updates |
+| 38 | Watermark guards | Fresh install print; uncheck watermark without confirm; then check confirm and disable | Fresh print shows `SAMPLE - NOT VALID`; missing confirm rejected; confirmed disable removes mark from new prints |
 | 39 | Settings validation | Empty required fields; >20 council members; long names | Rejected with clear errors; nothing saved |
 | 40 | Non-admin pages | Staff opens `settings.php`, `logs.php`, or `dashboard.php?export=csv` | HTTP 403 |
 | 41 | Logs filters/CSV | Filter by username, action, request number, dates; export CSV | Correct subset/pagination; formula-leading cells prefixed with `'`; log entry recorded |
@@ -84,29 +84,17 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 48 | Camera/scanner | Works only over HTTPS with permission; manual entry still works if denied |
 | 49 | Session cookie | `HttpOnly`, `Secure` over HTTPS, `SameSite=Lax`, no JS access |
 
-## Digital certificate verification checks
+## Placeholder checks (Coming soon)
 
 | # | Test | Steps | Expected |
 |---|---|---|---|
-| 50 | Settings site URL | Admin saves Official site URL with `https://.../` | Saved without trailing slash; log `updated barangay settings` |
-| 51 | Settings site URL validation | Try `http://...`, invalid URL, or URL containing credentials/query | Rejected with "valid https:// address"; other settings unchanged |
-| 52 | Approval issues verification fields | Submit then approve a new clearance | Row has 64-char lowercase hex `verification_code`, `captain_signatory` equal to current Punong Barangay name, 64-char hex `cert_document_hash`; pending/rejected rows have none |
-| 53 | Certificate QR block | Open approved clearance | Shows "DIGITALLY VERIFIED E-COPY", QR canvas, verification URL with configured `app_base_url`, short fingerprint, Punong Barangay name; loads `assets/vendor/qrcode.min.js` locally |
-| 54 | Scan QR (phone) | Print/save clearance as PDF, scan QR with phone on HTTPS | Opens `https://<official-site>/verify.php?code=...` and shows "Verified Digital Copy", Barangay Clearance, reference, holder name, purpose, approval date, signatory "Punong Barangay", short + full fingerprint |
-| 55 | Fingerprint match | Compare certificate short fingerprint/full URL text with verification page | Short fingerprint on page matches certificate; URL uses official domain (not request Host spoof) |
-| 56 | Signatory snapshot | Approve request A as Captain A; change settings to Captain B; reload certificate A and verification page; approve request B | A still shows Captain A; B shows Captain B; codes differ |
-| 57 | Generic not-found cases | Open `verify.php` with no code, malformed/short code, unknown 64-hex code, pending/rejected row code, or non-clearance row code | All show same "No matching approved certificate found." page; no personal data; uppercase paste of valid code normalizes and verifies |
-| 58 | Tampered clearance | Edit/alter a saved clearance's name, purpose, date, or fingerprint and compare to verification page | Verification page still shows true record; altered copy mismatches page/fingerprint |
-| 59 | Privacy on verification page | Inspect page source/response for a valid code | No address, birthdate, sex, contact numbers, or staff username; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex |
-| 60 | Verification escaping | Submit/approve a clearance with `<script>` in name or Other purpose details; verify | Script tags escaped on certificate and `verify.php`; no alert/execution |
-| 61 | Legacy approved clearance | On staging with an approved clearance row with null verification fields, open its certificate after migration | Code/signatory/hash generated and saved once; QR appears; verification page works; reopening keeps same code/fingerprint |
-| 62 | Signature upload | Admin uploads valid PNG/JPG/WebP (≤512 KB), then approves a new clearance | Stored as `staff/signatures/captain-<16 hex>.<ext>`; preview appears; newly approved clearance shows signature above captain name; `.htaccess` present; already-issued clearances unchanged |
-| 63 | Invalid signature upload | Upload `.php`/fake image/oversized file | Rejected with clear error; settings unchanged; no file added under `staff/signatures/`; existing signature preserved |
-| 64 | Remove/replace signature | Check remove or upload replacement, save | Setting updated; referenced old files remain and old clearances keep original signature; unreferenced old file deleted; new approvals use new setting or no signature |
-| 65 | Verification rate limit | Request `verify.php` more than 60 times from one IP in 10 minutes | After limit, HTTP 429 "Too many verification attempts"; wait 10 minutes and retry works |
-| 66 | Watermark on verification | With watermark enabled, verify approved clearance; then disable with confirmation and re-verify | Enabled: "SAMPLE - NOT VALID" notice on verification page and certificate mark present. Disabled: both absent |
-| 67 | Old-schema tolerance (staging) | Run code before applying verification columns: submit/approve/open certificate/verify/save settings | Certificate renders without QR block; `verify.php` returns generic not-found; approval still works; no fatal errors; apply migration for full verification |
-| 68 | Signature preservation on deploy | Upload signature on server, run deploy dry-run/upload or File Manager update with clean zip | `staff/signatures/` and signature file remain; local uploads not pushed by `deploy.sh` |
+| 50 | Placeholder settings section | Open Barangay Settings | Shows "Certificate Verification & Signature" with a **Coming soon** badge and explanatory note; no site URL field, no signature file input, no remove checkbox |
+| 51 | Placeholder settings cannot save future fields | Craft POST with `app_base_url` / `captain_signature_file` | Normal settings save; future fields ignored and not stored; no error |
+| 52 | Placeholder verify page | Open `verify.php` with no code, random code, or `?code=` values | Same "Certificate verification is not available yet." page; no personal data; no DB error even on standard schema; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer` |
+| 53 | Certificate has no verification block yet | Open approved clearance | Certificate prints normally with title, reference, wording, captain name; no certificate QR block, no signature image, no fingerprint |
+| 54 | No migration needed | Use a standard current database/schema without verification columns; submit, approve, print, track, save settings | All flows work with no missing-column errors |
+| 55 | Non-clearance rows hidden | With a reused database containing another document type row, open dashboard/list/lookup/track/certificate | Non-clearance row does not appear; certificate for that id returns 404; no errors |
+| 56 | Deploy preserves server files | Upload with clean zip or `deploy.sh` after server has `config/database.php`, `staff/seal.png`, `staff/bagong.png` | Preserved; local tests/docs/secrets not uploaded; `verify.php` placeholder and `config/document.php` included |
 
 ## Sign-off
 

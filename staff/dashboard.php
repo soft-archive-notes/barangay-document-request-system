@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . "/auth.php";
-require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/document.php";
 
 enforce_session_timeout($pdo);
@@ -168,11 +168,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0), clearance_document_type()]);
                 }
                 if ($stmt->rowCount() > 0) {
-                    if ($statuses[$action] === "approved") {
-                        // Snapshot the Punong Barangay signatory and issue the
-                        // verification code/fingerprint while approving.
-                        verification_ensure_for_request($pdo, (int) ($_POST["id"] ?? 0));
-                    }
                     log_action($pdo, $statuses[$action], $ref);
                 }
                 $query = "ref=" . rawurlencode($ref);

@@ -1,7 +1,6 @@
 <?php
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
-require_once __DIR__ . "/../config/verification.php";
 
 enforce_session_timeout($pdo);
 
@@ -21,96 +20,20 @@ $settings = get_settings($pdo);
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     check_token();
     [$clean, $errors] = settings_validate_input($_POST);
-    $oldSignature = verification_signature_file_valid((string) ($settings["captain_signature_file"] ?? ""));
-    $clean["captain_signature_file"] = $oldSignature;
-    $newSignature = "";
-    $staleSignature = "";
-    $uploadError = "";
-
-    if (!$errors) {
-        if (!empty($_POST["remove_signature"])) {
-            $clean["captain_signature_file"] = "";
-        } elseif (isset($_FILES["captain_signature"])
-            && is_array($_FILES["captain_signature"])
-            && (int) ($_FILES["captain_signature"]["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $file = $_FILES["captain_signature"];
-            $uploadErr = (int) ($file["error"] ?? UPLOAD_ERR_NO_FILE);
-            $size = (int) ($file["size"] ?? 0);
-            $tmp = (string) ($file["tmp_name"] ?? "");
-            if ($uploadErr !== UPLOAD_ERR_OK) {
-                $uploadError = in_array($uploadErr, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                    ? "The signature image is too large. Use an image up to 512 KB."
-                    : "The signature image could not be uploaded. Please try again.";
-            } elseif ($size <= 0 || $size > 512 * 1024) {
-                $uploadError = "The signature image must be 512 KB or smaller.";
-            } elseif ($tmp === "" || !is_uploaded_file($tmp)) {
-                $uploadError = "The signature image could not be uploaded. Please try again.";
-            } else {
-                $mime = "";
-                if (function_exists("finfo_open")) {
-                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                    if ($finfo) {
-                        $mime = (string) finfo_file($finfo, $tmp);
-                    }
-                }
-                $allowed = ["image/png" => "png", "image/jpeg" => "jpg", "image/webp" => "webp"];
-                $dimensions = @getimagesize($tmp);
-                $ext = $allowed[$mime] ?? "";
-                if ($ext === "" || !$dimensions || empty($dimensions["mime"]) || ($allowed[$dimensions["mime"]] ?? "") !== $ext) {
-                    $uploadError = "The signature must be a valid PNG, JPG, or WebP image.";
-                } elseif ((int) $dimensions[0] < 10 || (int) $dimensions[1] < 10
-                    || (int) $dimensions[0] > 3000 || (int) $dimensions[1] > 3000) {
-                    $uploadError = "The signature image dimensions must be between 10 and 3000 pixels.";
-                } else {
-                    $dir = verification_signatures_dir();
-                    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
-                        $uploadError = "The signature folder could not be created on the server.";
-                    } else {
-                        $guard = $dir . "/.htaccess";
-                        if (!file_exists($guard)) {
-                            @file_put_contents($guard, "<FilesMatch \"(?i)\\.(php|phtml|phar|pl|py|cgi|sh|htaccess)$\">\n  <IfModule mod_authz_core.c>\n    Require all denied\n  </IfModule>\n  <IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n  </IfModule>\n</FilesMatch>\n");
-                        }
-                        $name = "captain-" . bin2hex(random_bytes(8)) . "." . $ext;
-                        if (!move_uploaded_file($tmp, $dir . "/" . $name)) {
-                            $uploadError = "The signature image could not be saved. Please try again.";
-                        } else {
-                            $newSignature = $name;
-                            $clean["captain_signature_file"] = $name;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if ($oldSignature !== "" && $oldSignature !== (string) $clean["captain_signature_file"]) {
-        $staleSignature = $oldSignature;
-    }
-    $settings = $clean;
     if ($errors) {
         $error = implode(" ", $errors);
-    } elseif ($uploadError !== "") {
-        $error = $uploadError;
     } else {
         try {
             save_settings($pdo, $clean, (string) ($_SESSION["username"] ?? "admin"));
-            if ($staleSignature !== "" && !verification_signature_in_use($pdo, $staleSignature)) {
-                @unlink(verification_signatures_dir() . "/" . $staleSignature);
-            }
             log_action($pdo, "updated barangay settings");
             header("Location: settings.php?saved=1");
             exit;
         } catch (Throwable $e) {
-            if ($newSignature !== "") {
-                @unlink(verification_signatures_dir() . "/" . $newSignature);
-            }
             error_log("Settings save failed: " . $e->getMessage());
             $error = "Could not save the settings right now. Please try again.";
         }
     }
 }
-
-$signatureUrl = verification_signature_url($settings);
 
 page_top("Barangay Settings");
 ?>
@@ -148,6 +71,26 @@ page_top("Barangay Settings");
   .check-card label { display: flex; align-items: flex-start; gap: 8px; font-size: 0.88rem; cursor: pointer; margin-bottom: 8px; }
   .check-card input[type="checkbox"] { width: auto; margin-top: 2px; }
   .warn-text { color: #8a5300; font-size: 0.84rem; }
+  .coming-pill {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff6e0;
+    border: 1px solid #f0d29a;
+    color: #7a4b00;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+  .placeholder-card {
+    border-style: dashed;
+    background: #fafbfc;
+  }
+  .placeholder-card p { margin: 0 0 8px; font-size: 0.9rem; }
+  .placeholder-card p:last-child { margin-bottom: 0; }
 </style>
 
 <?php if ($error !== ""): ?><p class="error"><?= h($error) ?></p><?php endif; ?>
@@ -162,7 +105,7 @@ page_top("Barangay Settings");
 
 <section class="group-card">
   <h2 class="group-title">Barangay Details</h2>
-  <form method="post" enctype="multipart/form-data">
+  <form method="post">
     <input type="hidden" name="token" value="<?= h(csrf_token()) ?>">
     <div class="grid-2">
       <label>
@@ -185,11 +128,6 @@ page_top("Barangay Settings");
     <label style="margin-top:14px;">
       <span class="field-label">Motto / tagline</span>
       <input name="motto" maxlength="80" value="<?= h($settings["motto"] ?? "") ?>">
-    </label>
-    <label style="margin-top:14px;">
-      <span class="field-label">Official site URL (for certificate QR verification)</span>
-      <input type="url" name="app_base_url" maxlength="200" placeholder="https://your-site.infinityfreeapp.com" value="<?= h($settings["app_base_url"] ?? "") ?>">
-      <span class="hint-text">Use the final HTTPS address of this system. QR codes printed on Barangay Clearances point here, so set this before issuing live clearances. Leave blank only while testing; the current request domain will be used.</span>
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Officials</h2>
@@ -217,26 +155,10 @@ page_top("Barangay Settings");
       <span class="hint-text">One name per line (up to 20). The certificate adds "HON." before each name, so enter names without that prefix.</span>
     </label>
 
-    <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature</h2>
-    <p class="hint-text" style="margin:0 0 12px;">Approved Barangay Clearances get a verification code, the Punong Barangay signatory snapshot, and a document fingerprint. Scanning the QR code on the clearance opens <code>verify.php</code> and confirms the approved record.</p>
-    <div class="check-card">
-      <?php if ($signatureUrl !== ""): ?>
-      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
-        <img src="<?= h($signatureUrl) ?>" alt="Current Punong Barangay signature" style="max-height:70px; max-width:220px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:6px;">
-        <span class="hint-text" style="margin-top:0;">Current signature image. It appears above the Punong Barangay's name on Barangay Clearances.</span>
-      </div>
-      <?php endif; ?>
-      <label style="display:block; margin-bottom:6px;" for="captain_signature">
-        <span class="field-label">Punong Barangay signature image (optional)</span>
-      </label>
-      <input type="file" id="captain_signature" name="captain_signature" accept="image/png,image/jpeg,image/webp" style="width:100%;">
-      <span class="hint-text">PNG, JPG, or WebP up to 512 KB. The file is stored server-side under <code>staff/signatures/</code>; upload a new image to replace it.</span>
-      <?php if ($signatureUrl !== ""): ?>
-      <label style="display:flex; align-items:flex-start; gap:8px; margin-top:10px; font-size:0.88rem; cursor:pointer;">
-        <input type="checkbox" name="remove_signature" value="1" style="width:auto; margin-top:2px;">
-        <span>Remove the current signature image when saving.</span>
-      </label>
-      <?php endif; ?>
+    <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature <span class="coming-pill">Coming soon</span></h2>
+    <div class="check-card placeholder-card">
+      <p><strong>This feature is not enabled yet.</strong> QR certificate verification, document fingerprints, and uploading the Punong Barangay's signature image are planned for a future update.</p>
+      <p class="hint-text" style="margin-top:0;">Barangay Clearances printed today use the Punong Barangay name entered above and do not include a QR code or signature image. This placeholder needs no database changes.</p>
     </div>
 
     <h2 class="group-title" style="margin-top:22px;">Certificate Watermark</h2>

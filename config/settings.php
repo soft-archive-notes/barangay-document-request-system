@@ -18,11 +18,6 @@ function barangay_settings_defaults(): array {
         "secretary_name" => "SAMPLE SECRETARY",
         "treasurer_name" => "SAMPLE TREASURER",
         "watermark_enabled" => "1",
-        // Official HTTPS address used in certificate QR codes. Empty means
-        // "use the current request domain" until an admin sets it.
-        "app_base_url" => "",
-        // Randomly named captain signature image under staff/signatures/.
-        "captain_signature_file" => "",
     ];
 }
 
@@ -80,22 +75,6 @@ function settings_validate_input(array $input): array {
         }
         $clean[$key] = $value;
     }
-
-    $baseUrl = trim((string) ($input["app_base_url"] ?? ""));
-    if ($baseUrl !== "") {
-        $parts = filter_var($baseUrl, FILTER_VALIDATE_URL) ? parse_url($baseUrl) : false;
-        if (mb_strlen($baseUrl) > 200) {
-            $errors[] = "Official site URL must be 200 characters or fewer.";
-        } elseif (!$parts || empty($parts["host"])
-            || !preg_match('#^https://#i', $baseUrl)
-            || isset($parts["user"]) || isset($parts["pass"])
-            || isset($parts["query"]) || isset($parts["fragment"])) {
-            $errors[] = "Official site URL must be a valid https:// address (for example https://your-site.example).";
-        } else {
-            $baseUrl = rtrim($baseUrl, "/");
-        }
-    }
-    $clean["app_base_url"] = $baseUrl;
 
     $membersRaw = str_replace(["\r\n", "\r"], "\n", (string) ($input["council_members"] ?? ""));
     $members = setting_lines($membersRaw);

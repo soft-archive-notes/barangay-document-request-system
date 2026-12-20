@@ -1,6 +1,7 @@
 -- Barangay Clearance Request System schema (MySQL / MariaDB, utf8mb4)
 -- Scope: Barangay Clearance requests only.
 -- Fresh installs: import this file. Reusing an existing database? See docs/MIGRATION.md.
+-- Certificate QR verification and signature upload are placeholders for now and need no extra columns.
 
 CREATE TABLE IF NOT EXISTS staff (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -32,13 +33,8 @@ CREATE TABLE IF NOT EXISTS requests (
     remarks VARCHAR(255) NOT NULL DEFAULT '',
     processed_by VARCHAR(50) NOT NULL DEFAULT '',
     processed_at DATETIME DEFAULT NULL,
-    verification_code CHAR(64) DEFAULT NULL,
-    captain_signatory VARCHAR(120) NOT NULL DEFAULT '',
-    captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
-    cert_document_hash CHAR(64) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_requests_number (request_number),
-    UNIQUE KEY uq_requests_verification (verification_code),
     KEY idx_requests_status (status),
     KEY idx_requests_type (document_type),
     KEY idx_requests_created (created_at)

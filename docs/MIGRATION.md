@@ -2,24 +2,21 @@
 
 ## Recommended: fresh database
 
-The capstone is meant to run on its **own database and hosting folder/subdomain**. On a fresh database, import `schema.sql` through phpMyAdmin or the MySQL client, then create the first admin account as described in `README.md`. No migration is needed.
+The capstone is meant to run on its **own database and hosting folder/subdomain**. On a fresh database, import `schema.sql` through phpMyAdmin or the MySQL client, then create the first admin account as described in `README.md`. No verification or signature migration is needed because those features are placeholders for now.
 
 > **Back up before changing an existing database.** Export the current database to a safe location outside `htdocs`. Keep `.sql` files off the web root.
 
 ## Reusing an existing database
 
-If you are reusing a database created by the full multi-document system (or an older release), the capstone needs these additive columns and index:
+If you reuse a database created by the full multi-document system (or a current release), **no new columns or indexes are required for this capstone.**
 
-```sql
-ALTER TABLE requests
-  ADD COLUMN verification_code CHAR(64) DEFAULT NULL,
-  ADD COLUMN captain_signatory VARCHAR(120) NOT NULL DEFAULT '',
-  ADD COLUMN captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
-  ADD COLUMN cert_document_hash CHAR(64) DEFAULT NULL,
-  ADD UNIQUE KEY uq_requests_verification (verification_code);
-```
+The capstone expects these already-present tables:
 
-If the database predates the account-lifecycle, remarks, and settings changes, also apply:
+- `staff` with account-lifecycle columns (`status`, `session_version`, `must_change_password`, `last_login_at`, `password_changed_at`)
+- `requests` with `remarks`, `processed_by`, `processed_at`
+- `office_status`, `logs`, `rate_limits`, and `barangay_settings`
+
+If any are missing from a much older database, apply only the additive SQL that applies:
 
 ```sql
 ALTER TABLE staff
@@ -48,37 +45,35 @@ If a statement reports `Duplicate column name` or `Duplicate key name`, remove o
 
 ### Non-clearance records in a reused database
 
-Existing rows with other document types are left untouched in the database for audit, but this capstone only lists, tracks, prints, and verifies `document_type = 'clearance'` rows. New submissions for other document types are rejected by the API.
+Existing rows with other document types are left untouched in the database for audit, but this capstone only lists, tracks, and prints `document_type = 'clearance'` rows. New submissions for other document types are rejected by the API.
 
 ### Verify
 
 ```sql
 DESCRIBE requests;
-SHOW INDEX FROM requests WHERE Key_name = 'uq_requests_verification';
 ```
 
-Existing approved clearance rows receive verification fields (including the then-current signatory and signature snapshot) the first time their certificate is opened after migration. New approvals receive them immediately.
+You should see the standard request columns including `remarks`, `processed_by`, and `processed_at` — no verification or signature columns are required.
 
 ## Post-migration settings
 
 1. Log in as admin and open **Staff & Settings → Barangay Settings**.
-2. Set **Official site URL** to the final HTTPS address (for example `https://your-clearance-site.infinityfreeapp.com`). QR codes use this URL; changing domains later breaks previously printed QR codes.
-3. Optionally upload the Punong Barangay signature image (PNG/JPG/WebP, 512 KB max). Existing clearances keep the signature image they were issued with.
-4. Open an approved clearance and scan its QR code: the verification page should show **Verified Digital Copy**, the signatory, and a fingerprint matching the printed short fingerprint.
+2. Review the barangay details, officials, and watermark option. Keep `SAMPLE - NOT VALID` enabled while the system is used for demonstration or testing.
+3. Open an approved clearance to confirm the certificate prints the configured details and reference number. The "Certificate Verification & Signature" section is a **Coming soon** placeholder and saves no upload or verification settings.
 
 ## Deploy order
 
 1. Put the site in a low-traffic window and back up the database.
-2. Apply the SQL above (fresh install: import `schema.sql`).
-3. Upload the new files using a clean zip with no top-level `htdocs/` folder, no `.sql`, no `tests/`, no `docs/`, no `README.md`, no `CHANGELOG.md`, no `deploy.sh`, no `config/database.php`, and no local `staff/signatures/`. Extract **inside** `htdocs`. Make sure `verify.php`, `config/document.php`, and `config/verification.php` are included.
-4. Confirm `config/database.php`, `staff/seal.png`, and `staff/bagong.png` are still present on the server. If a signature had already been uploaded, confirm `staff/signatures/` and its `.htaccess` are still present (do not overwrite that folder).
-5. Log in through HTTPS, set the Official site URL/signature, and run the checks in `docs/TEST_PLAN.md`, including scanning a printed/saved clearance QR with a phone.
+2. Apply only the additive SQL above if your database is older (fresh install: import `schema.sql`).
+3. Upload the new files using a clean zip with no top-level `htdocs/` folder, no `.sql`, no `tests/`, no `docs/`, no `README.md`, no `CHANGELOG.md`, no `deploy.sh`, no `config/database.php`, and no local `staff/signatures/`. Extract **inside** `htdocs`. Make sure `verify.php`, `config/document.php`, `config/settings.php`, and `staff/certificate.php` are included.
+4. Confirm `config/database.php`, `staff/seal.png`, and `staff/bagong.png` are still present on the server. If a `staff/signatures/` folder exists from earlier testing, it can stay; nothing in this release reads it.
+5. Log in through HTTPS, review settings, and run the checks in `docs/TEST_PLAN.md`. The `verify.php` page should show the Coming soon placeholder.
 6. Remove the uploaded zip from the server.
 
-The code can run briefly on the old schema (certificates render without a QR block; `verify.php` returns the generic not-found page), but certificate QR verification is unavailable until the new columns/index exist.
+The capstone runs on the standard schema; no verification columns or indexes are queried.
 
 ## Rollback notes
 
-- Code rollback: re-upload the previous files while keeping the added columns. The old code ignores extra columns and tables, so a schema rollback is usually unnecessary.
-- Do not drop columns while the new code is active. If data must be restored, use the database backup.
+- Code rollback: re-upload the previous files. No schema rollback is needed because this release adds no schema changes.
+- Do not drop existing tables/columns that may be in use by another deployment. If data must be restored, use the database backup.
 - If a deployment is nested (`htdocs/htdocs`), remove only the wrongly extracted folder and re-extract a verified clean zip directly inside `htdocs`.

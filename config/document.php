@@ -1,7 +1,7 @@
 <?php
 // Single source of truth for the capstone's Barangay Clearance scope.
-// The public form, API, dashboard, two tracking/verification pages, and the
-// certificate all read these values so the flow cannot drift apart.
+// The public form, API, dashboard, tracking page, and certificate all read
+// these values so the flow cannot drift apart.
 
 function clearance_document_type(): string {
     return "clearance";

@@ -6,7 +6,6 @@ require __DIR__ . "/../config/accounts.php";
 require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/document.php";
-require __DIR__ . "/../config/verification.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -102,52 +101,17 @@ check("clearance scope uses the clearance document type", clearance_document_typ
 check("clearance title is Barangay Clearance", clearance_title() === "Barangay Clearance" && clearance_certificate_title() === "BARANGAY CLEARANCE");
 check("clearance minimum age is 18", clearance_min_age() === 18);
 check("clearance purposes include Other and standard options", clearance_purposes() === ["Employment", "Government transaction", "ID application", "Travel", "Other"]);
-check("verification title stays Barangay Clearance", verification_document_title("clearance") === "Barangay Clearance");
 
-// Document verification helpers (pure, no database needed).
-$codeA = verification_nonce_code();
-$codeB = verification_nonce_code();
-check("verification code is 64 lowercase hex characters", verification_code_is_valid($codeA));
-check("verification codes are unique", $codeA !== $codeB);
-check("verification rejects uppercase and short codes", !verification_code_is_valid(strtoupper($codeA)) && !verification_code_is_valid("abc123"));
-$sampleRequest = [
-    "request_number" => "CLR-20261220-ABC123",
-    "document_type" => "clearance",
-    "first_name" => "Juan",
-    "middle_name" => "Santos",
-    "last_name" => "Dela Cruz",
-    "sex" => "Male",
-    "birthdate" => "1990-01-02",
-    "address" => "Purok 1, Barangay Estefania",
-    "purpose" => "Employment",
-    "details" => "",
-    "processed_at" => "2026-12-20 09:30:00",
-];
-$fpA = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpB = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpTampered = verification_fingerprint(array_merge($sampleRequest, ["last_name" => "Other"]), "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpSignatory = verification_fingerprint($sampleRequest, "HON. OTHER CAPTAIN", $codeA, "Barangay Estefania");
-$fpCode = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeB, "Barangay Estefania");
-check("document fingerprint is 64 hex characters", (bool) preg_match('/^[a-f0-9]{64}$/', $fpA));
-check("document fingerprint is deterministic", $fpA === $fpB);
-check("document fingerprint changes when a field changes", $fpA !== $fpTampered);
-check("document fingerprint changes with the signatory", $fpA !== $fpSignatory);
-check("document fingerprint changes with the verification code", $fpA !== $fpCode);
-check("short fingerprint is 16 uppercase chars", verification_fingerprint_short($fpA) === strtoupper(substr($fpA, 0, 16)));
-$verifyUrl = verification_public_url("https://barangay.example/", $codeA);
-check("verification URL uses canonical base and code", $verifyUrl === "https://barangay.example/verify.php?code=" . $codeA);
-check("configured base URL wins over request host", verification_base_url(["app_base_url" => "https://official.example/"]) === "https://official.example");
-$_SERVER["HTTP_HOST"] = "fallback.example";
-$_SERVER["HTTPS"] = "on";
-check("base URL falls back to HTTPS request host", verification_base_url(["app_base_url" => ""]) === "https://fallback.example");
-check("signature filename pattern accepts generated names", verification_signature_file_valid("captain-0123456789abcdef.png") === "captain-0123456789abcdef.png");
-check("signature filename pattern rejects traversal and scripts", verification_signature_file_valid("../captain-0123456789abcdef.png") === "" && verification_signature_file_valid("captain-0123456789abcdef.php") === "");
-$settingsUrlOk = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "https://barangay.example/"]));
-check("settings accept https site URL and strip trailing slash", $settingsUrlOk[1] === [] && $settingsUrlOk[0]["app_base_url"] === "https://barangay.example");
-$settingsUrlHttp = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "http://barangay.example"]));
-check("settings require https site URL", $settingsUrlHttp[1] !== []);
-$settingsUrlBad = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "https://user:pass@barangay.example/?x=1"]));
-check("settings reject credentials or query in site URL", $settingsUrlBad[1] !== []);
+// Placeholder features need no schema columns or stored settings yet.
+$settingsPlaceholder = settings_validate_input(array_merge($settingsInput, [
+    "app_base_url" => "https://barangay.example/",
+    "captain_signature_file" => "captain-0123456789abcdef.png",
+]));
+check("settings ignore future verification and signature fields", $settingsPlaceholder[1] === [] && !array_key_exists("app_base_url", $settingsPlaceholder[0]) && !array_key_exists("captain_signature_file", $settingsPlaceholder[0]));
+$schemaText = (string) file_get_contents(__DIR__ . "/../schema.sql");
+check("schema needs no verification columns", !str_contains($schemaText, "verification_code") && !str_contains($schemaText, "cert_document_hash") && !str_contains($schemaText, "captain_signatory"));
+$verifyText = (string) file_get_contents(__DIR__ . "/../verify.php");
+check("verify page is an inert coming-soon placeholder", str_contains($verifyText, "Coming soon") && !str_contains($verifyText, "verification_code") && !str_contains($verifyText, "SELECT"));
 
 // CSV formula-injection protection.
 check("csv keeps normal text", csv_safe_cell("Juan Dela Cruz") === "Juan Dela Cruz");
