@@ -17,18 +17,19 @@
    rm -f ~/storage/shared/Download/barangay-deploy.zip
    zip -rq ~/storage/shared/Download/barangay-deploy.zip . \
      -x '.git/*' '.gitignore' 'deploy.sh' 'config/database.php' 'tests/*' 'docs/*' \
-        'README.md' 'CHANGELOG.md' '.github/*' \
+        'README.md' 'CHANGELOG.md' '.github/*' 'staff/signatures/*' \
         '*.bak' '*.save' '*.sql' '*.zip' '*.log' 'error_log' \
         'staff/seal.png' 'staff/bagong.png'
    unzip -l ~/storage/shared/Download/barangay-deploy.zip
    ```
-   `schema.sql` is intentionally excluded from uploads; keep it in the repository as the schema source and apply migrations through phpMyAdmin. Do not include `config/database.php`, `deploy.sh`, `tests/`, `docs/`, or backups.
+   `schema.sql` is intentionally excluded from uploads; keep it in the repository as the schema source and apply migrations through phpMyAdmin. Do not include `config/database.php`, `deploy.sh`, `tests/`, `docs/`, backups, or local signature uploads. `verify.php` and `config/verification.php` must be included.
 4. Upload/extract inside `htdocs` (not the account root and not nested).
-5. Verify server files: `.htaccess` (hidden files visible), `index.html`, `track.php`, `api/`, `assets/`, `config/.htaccess`, `config/office.php`, `config/ratelimit.php`, `config/accounts.php`, `config/schema.php`, `config/settings.php`, `config/export.php`, `config/database.php` (kept), `staff/seal.png` and `staff/bagong.png` (kept).
+5. Verify server files: `.htaccess` (hidden files visible), `index.html`, `track.php`, `verify.php`, `api/`, `assets/`, `config/.htaccess`, `config/office.php`, `config/ratelimit.php`, `config/accounts.php`, `config/schema.php`, `config/settings.php`, `config/export.php`, `config/verification.php`, `config/database.php` (kept), `staff/seal.png` and `staff/bagong.png` (kept), and `staff/signatures/` if a signature was previously uploaded (kept).
 6. Delete the zip from the server.
-7. Test live in incognito over HTTPS: public status, submit request, tracking page, staff login, office status update, QR lookup, approve with remark, certificate print (settings + watermark + reference), admin add/reset/disable/role, logs filter/export, CSV export, logout, timeout.
-8. Confirm sensitive URLs return 403 (`/config/database.php`, `/.git/config`, `*.sql`), and response headers include CSP, HSTS, nosniff, frame options, COOP/CORP.
-9. Commit and push local changes with a clear message; keep the working tree clean.
+7. After logging in as admin, set **Official site URL** to the final HTTPS address before issuing certificates; optionally upload the Punong Barangay signature image.
+8. Test live in incognito over HTTPS: public status, submit request, tracking page, staff login, office status update, QR lookup, approve with remark, certificate print (settings + watermark + reference + QR + fingerprint), scan QR on a phone → `verify.php` verified page, tamper/wrong-code generic page, admin add/reset/disable/role, logs filter/export, CSV export, logout, timeout.
+9. Confirm sensitive URLs return 403 (`/config/database.php`, `/.git/config`, `*.sql`), and response headers include CSP, HSTS, nosniff, frame options, COOP/CORP.
+10. Commit and push local changes with a clear message; keep the working tree clean.
 
 ## Credentials and incident response
 
@@ -41,10 +42,10 @@
 ## Data privacy (RA 10173 / Data Privacy Act)
 
 - **Collect only what is needed:** name, sex, birthdate, address, document type, purpose, details, status, remarks, processed-by/at. Avoid adding ID numbers/photos unless officially required and approved.
-- **Access:** authenticated staff/admin only for personal data; public tracking requires reference + last name and returns only document type, status, dates, and remarks. QR contains the reference number only.
+- **Access:** authenticated staff/admin only for personal data; public tracking requires reference + last name and returns only document type, status, dates, and remarks. The certificate QR contains only the 64-character verification code in the official HTTPS URL — no personal data is embedded. `verify.php` shows only document title, reference, holder name, purpose, approval date, Punong Barangay signatory, and fingerprint; it never shows address, birthdate, sex, contact details, or staff usernames. Pending/rejected/unknown/malformed codes get the same generic not-found page.
 - **Logging:** logs contain staff username, action, optional request reference, and timestamp. Do not log passwords, hashes, full session IDs, or unnecessary personal data. Failed-login logs include the attempted username (admin-visible only) and no password.
 - **Exports:** request and log CSV exports are admin-only, formula-injection safe, and can contain personal data. Store securely, limit access, and delete when no longer needed. The UI warns before export.
-- **Retention:** set a retention schedule for requests, logs, rate-limit rows, exports, and backups. Rate-limit rows older than one day are removed probabilistically; logs/requests are retained until manually purged or archived according to barangay policy.
+- **Retention:** set a retention schedule for requests, logs, rate-limit rows, exports, signatures, and backups. Rate-limit rows older than one day are removed probabilistically; logs/requests are retained until manually purged or archived according to barangay policy. Signature files referenced by issued certificates must be kept as long as those certificates may be verified/printed.
 - **Privacy notice:** publish/display a privacy notice explaining what is collected, why, who can access it, retention, and how to contact the barangay for data-subject requests.
 - **Breach handling:** follow barangay and NPC procedures; preserve audit logs; notify affected individuals and the NPC when required.
 - **Synthetic data:** use fake names/birthdates in screenshots, demos, testing, and capstone documentation. Test against a local/test database where possible.
@@ -59,13 +60,16 @@
 - Account safety: last active admin cannot be disabled or demoted; admin cannot disable/reset self from admin page; admin add/reset forces password change.
 - Headers: HTTPS redirect, HSTS, CSP, nosniff, frame options, referrer policy, permissions policy, COOP/CORP.
 - Rate limiting fails open if the database/storage fails (availability over strict blocking) while errors are logged; office status API fails to "Unavailable" rather than falsely "Open".
+- Certificate verification: approved requests receive a 256-bit random verification code (64 hex chars), a Punong Barangay signatory snapshot, and a SHA-256 document fingerprint. `verify.php` checks the live approved record, returns a generic not-found page for every invalid case, shows no address/birthdate/sex, sends `no-store`/`noindex` headers, and is rate-limited to 60 requests per 10 minutes per IP.
+- Signature uploads are admin-only, CSRF-protected, max 512 KB PNG/JPG/WebP, validated with `finfo` and `getimagesize`, stored under `staff/signatures/` with randomized names and a `.htaccess` that denies script files. Local uploads are gitignored and excluded from deploy zips/mirrors so server files are preserved. Approved requests snapshot the signature filename; replacing/removing the current signature keeps referenced old files and deletes only unreferenced ones.
 - Sample certificate content and watermark remain until barangay authorization; settings/admin controls let officials update details without code edits.
 
 ## Known limitations / next work
 
 - No email/SMS notifications; no public file uploads; no online payments; responsive web only.
-- Certificate PDF snapshots/registry are not stored; printing is browser print. Reference number is printed on the certificate body.
-- No automated MySQL integration tests in this repository; unit checks cover pure helpers and live/staging manual tests cover database flows.
+- Certificate PDF snapshots are not stored; printing is browser print. The approved database record plus QR verification page is the source of truth.
+- QR verification is a server-attested digital verification with a recorded signatory and tamper-evident document fingerprint; it is not a government-recognized PKI electronic signature or a cryptographically signed PDF. Verification requires internet access to the official verification domain. Changing the official domain later would invalidate printed QR codes.
+- No automated MySQL integration tests in this repository; unit checks cover pure helpers and a SQLite-adapted smoke harness plus live/staging manual tests cover database flows.
 - Inline JS/CSS requires `'unsafe-inline'` in CSP; externalizing scripts/styles and tightening CSP to nonces/hashes is future hardening.
 - Document type/purpose/age lists are duplicated between `index.html`, `api/submit-request.php`, dashboard labels, and certificate wording; keep them in sync or refactor to a shared config in a future release.
 - Session revocation via `session_version` invalidates other sessions on password/role/status changes; there is no per-device session list.

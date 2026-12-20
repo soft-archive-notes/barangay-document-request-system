@@ -1,4 +1,4 @@
-# Test Plan — Account Lifecycle, Tracking, Settings, and Exports
+# Test Plan — Account Lifecycle, Tracking, Settings, Exports, and Certificate Verification
 
 Run on a local/staging database with synthetic data first, never with real resident data. Record results and screenshots in the session log.
 
@@ -8,7 +8,7 @@ Run on a local/staging database with synthetic data first, never with real resid
 ./tests/run.sh
 ```
 
-Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark, CSV formula protection).
+Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark/HTTPS site URL, CSV formula protection, verification code format, fingerprint determinism/tamper sensitivity, canonical QR URLs, signature filename validation).
 
 ## Manual regression — existing flows
 
@@ -96,6 +96,31 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 55 | `HTTP` request to production host | 301 redirect to HTTPS (except localhost) |
 | 56 | Camera/scanner | Works only over HTTPS with permission; manual entry still works if denied |
 | 57 | Session cookie | `HttpOnly`, `Secure` over HTTPS, `SameSite=Lax`, no JS access |
+
+## New checks — digital certificate verification
+
+| # | Test | Steps | Expected |
+|---|---|---|---|
+| 58 | Settings site URL | Admin saves Official site URL with `https://.../` | Saved without trailing slash; log `updated barangay settings` |
+| 59 | Settings site URL validation | Try `http://...`, invalid URL, or URL containing credentials/query | Rejected with "valid https:// address"; other settings unchanged |
+| 60 | Approval issues verification fields | Submit a new request; approve in dashboard | Row has 64-char lowercase hex `verification_code`, `captain_signatory` equal to current Punong Barangay name, 64-char hex `cert_document_hash`; pending/rejected rows have none |
+| 61 | Certificate QR block | Open approved certificate | Shows "DIGITALLY VERIFIED E-COPY", QR canvas, verification URL with configured `app_base_url`, short fingerprint, Punong Barangay name; `assets/vendor/qrcode.min.js` loaded locally |
+| 62 | Scan QR (phone) | Print/save certificate as PDF, scan QR with phone on HTTPS | Opens `https://<official-site>/verify.php?code=...` and shows "Verified Digital Copy", approved title, reference, holder name, purpose, approval date, signatory "Punong Barangay", short + full fingerprint |
+| 63 | Fingerprint match | Compare certificate short fingerprint/full URL text with verification page | Short fingerprint on page matches certificate; full URL uses official domain (not request Host spoof) |
+| 64 | Signatory snapshot | Approve request A as Captain A; change settings to Captain B; reload certificate A and verification page; approve request B | A still shows Captain A; B shows Captain B; codes differ |
+| 65 | Generic not-found cases | Open `verify.php` with no code, malformed/short code, unknown 64-hex code, or code of a pending/rejected request (none issued) | All show the same "No matching approved certificate found." page; no reference/name/personal data; no indication whether a record exists. Uppercase paste of a valid code is normalized and still verifies. |
+| 66 | Tampered certificate | Edit/alter a saved certificate's name, purpose, date, or fingerprint and compare to verification page | Verification page still shows the true record; altered data does not match the page/fingerprint; holder/employer should reject mismatch |
+| 67 | Privacy on verification page | Inspect page source/response for a valid code | No address, birthdate, sex, contact numbers, or staff username; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex |
+| 68 | Verification escaping | Submit/approve request with `<script>` in name/purpose; verify | Script tags are escaped on certificate and `verify.php`; no alert/execution |
+| 69 | Other document types | Approve and verify a non-clearance document from the full system | Verification page shows its matching title (e.g., Certificate of Indigency); pending/rejected never verify |
+| 70 | Legacy approved rows | On staging with an approved row that has null verification fields, open its certificate after migration | Verification code/signatory/hash are generated and saved once; certificate shows QR; verification page works; re-opening keeps the same code/fingerprint |
+| 71 | Signature upload | Admin uploads valid PNG/JPG/WebP (≤512 KB) in settings, then approves a new request | Stored as `staff/signatures/captain-<16 hex>.<ext>`; preview appears; newly approved certificate shows signature above captain name; `.htaccess` present in folder; already-issued certificates do not change |
+| 72 | Invalid signature upload | Upload `.php`/fake image/oversized file | Rejected with clear error; settings unchanged; no file added under `staff/signatures/`; existing signature preserved |
+| 73 | Remove/replace signature | Check remove or upload replacement, save | Setting updated; if any issued certificate references the old image it remains on disk and old certificates keep showing it; if unreferenced, old file is deleted; newly approved certificates use the new setting or show no signature |
+| 74 | Verification rate limit | Request `verify.php` more than 60 times from one IP in 10 minutes | After limit, HTTP 429 page "Too many verification attempts"; wait 10 minutes and retry works |
+| 75 | Watermark on verification | With watermark enabled, verify an approved request; then disable with confirmation and re-verify | Enabled: "SAMPLE - NOT VALID" notice appears on verification page and certificate mark present. Disabled: both absent |
+| 76 | Old-schema tolerance (staging) | Run new code before applying new migration columns: submit/approve/open certificate/verify/save settings | Certificate renders without QR block; `verify.php` returns generic not-found; approval still works; no fatal errors; apply migration afterward for full verification |
+| 77 | Signature preservation on deploy | Upload signature on server, then run FTP dry-run/deploy or File Manager overwrite with clean zip | `staff/signatures/` and signature file remain; local uploads are not pushed by `deploy.sh` |
 
 ## Sign-off
 

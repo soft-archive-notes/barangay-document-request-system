@@ -31,8 +31,13 @@ CREATE TABLE IF NOT EXISTS requests (
     remarks VARCHAR(255) NOT NULL DEFAULT '',
     processed_by VARCHAR(50) NOT NULL DEFAULT '',
     processed_at DATETIME DEFAULT NULL,
+    verification_code CHAR(64) DEFAULT NULL,
+    captain_signatory VARCHAR(120) NOT NULL DEFAULT '',
+    captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
+    cert_document_hash CHAR(64) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_requests_number (request_number),
+    UNIQUE KEY uq_requests_verification (verification_code),
     KEY idx_requests_status (status),
     KEY idx_requests_type (document_type),
     KEY idx_requests_created (created_at)

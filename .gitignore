@@ -7,3 +7,4 @@ deploy.sh
 *.zip
 *.log
 .env
+staff/signatures/

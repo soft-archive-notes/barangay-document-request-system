@@ -1,6 +1,6 @@
 # Database Migration Guide
 
-These changes add account lifecycle fields, request remarks/processing metadata, and the barangay settings table used by the new features.
+These changes add account lifecycle fields, request remarks/processing metadata, the barangay settings table, and the digital certificate verification fields (verification code, signatory snapshot, document fingerprint).
 
 > **Back up the live database first.** In InfinityFree/phpMyAdmin, export the current database to a safe location outside `htdocs`. Do not place `.sql` files in the web root (the root `.htaccess` blocks them, but keep backups off the server anyway).
 
@@ -37,9 +37,16 @@ CREATE TABLE IF NOT EXISTS barangay_settings (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_settings_key (setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE requests
+  ADD COLUMN verification_code CHAR(64) DEFAULT NULL,
+  ADD COLUMN captain_signatory VARCHAR(120) NOT NULL DEFAULT '',
+  ADD COLUMN captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
+  ADD COLUMN cert_document_hash CHAR(64) DEFAULT NULL,
+  ADD UNIQUE KEY uq_requests_verification (verification_code);
 ```
 
-If a column already exists, MySQL reports `Duplicate column name` and applies none of that statement. Check which columns exist (step 1), remove only those clauses from your SQL, and run the remaining clauses; never drop columns or tables to force the migration.
+If you have not applied the account-lifecycle/remarks migration yet, run all four statements above (the last one covers certificate verification). If a statement reports `Duplicate column name` or `Duplicate key name`, remove only the existing column/key clauses from that statement and run the remaining clauses. Never drop columns or tables to force the migration.
 
 `barangay_settings` is also created automatically the first time settings are loaded, but creating it here keeps the schema explicit.
 
@@ -52,28 +59,42 @@ DESCRIBE barangay_settings;
 SELECT id, username, role, status, session_version, must_change_password FROM staff;
 ```
 
-All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields.
+All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately.
 
-## 4. Deploy order
+Confirm the verification columns and index with:
+
+```sql
+DESCRIBE requests;
+SHOW INDEX FROM requests WHERE Key_name = 'uq_requests_verification';
+```
+
+## 4. Post-migration settings
+
+1. Log in as admin and open **Staff & Settings → Barangay Settings**.
+2. Set **Official site URL** to the final HTTPS address (for example `https://your-site.infinityfreeapp.com`). The certificate QR code uses this URL; changing domains later would break previously printed QR codes.
+3. Optionally upload the Punong Barangay signature image (PNG/JPG/WebP, 512 KB max) and save. Existing certificates keep the signature image they were issued with; replacing or removing the current signature does not change already-issued certificates.
+4. Open the certificate for an approved request and scan the QR with a phone: the verification page should show **Verified Digital Copy**, the signatory, and a fingerprint matching the certificate's short fingerprint.
+
+## 5. Deploy order
 
 1. Put the site in a low-traffic window.
 2. Back up the database.
-3. Run the SQL above.
-4. Upload the new files using a clean zip (no top-level `htdocs/` folder, no `.sql`, no `tests/`, no `docs/`, no `README.md`, no `CHANGELOG.md`, no `deploy.sh`, no `config/database.php`). Extract **inside** `htdocs`.
-5. Confirm `config/database.php`, `staff/seal.png`, and `staff/bagong.png` are still present on the server.
+3. Run the SQL above (including the new `requests` verification columns/index).
+4. Upload the new files using a clean zip (no top-level `htdocs/` folder, no `.sql`, no `tests/`, no `docs/`, no `README.md`, no `CHANGELOG.md`, no `deploy.sh`, no `config/database.php`, no local `staff/signatures/`). Extract **inside** `htdocs`; make sure `verify.php` and `config/verification.php` are included.
+5. Confirm `config/database.php`, `staff/seal.png`, and `staff/bagong.png` are still present on the server. If you had uploaded a signature image to the server before, confirm `staff/signatures/` and its `.htaccess` are still present (do not overwrite that folder).
 6. Confirm `.htaccess` includes the new security headers and `config/.htaccess` is present.
-7. Log in as staff/admin through HTTPS and run the checks in `docs/TEST_PLAN.md`.
+7. Log in as staff/admin through HTTPS, set the Official site URL/signature, and run the checks in `docs/TEST_PLAN.md`, including scanning a printed/saved certificate QR with a phone.
 8. Remove the uploaded zip from the server.
 
-The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message), but existing sessions will not be revocable and forced password change will not work until the migration is applied.
+The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message; certificates render without a QR block; verification requests return the generic not-found page), but existing sessions will not be revocable, forced password change will not work, and certificate QR verification will not be available until the migration is applied.
 
-## 5. Rollback notes
+## 6. Rollback notes
 
 - Code rollback: re-upload the previous zip/revision while keeping the new columns. The old code ignores extra columns and tables, so a schema rollback is usually unnecessary.
 - If you must remove columns/tables, restore from the database backup instead of dropping columns manually. Do not drop columns while the new code is active.
 - If a deployment is wrong (for example a nested `htdocs/htdocs` folder), do not delete the outer `htdocs` tree blindly. Remove only the wrongly extracted folder and re-extract a verified clean zip directly inside `htdocs`.
 
-## 6. Password policy for new/reset passwords
+## 7. Password policy for new/reset passwords
 
 - Minimum 10 characters, maximum 72 bytes (bcrypt limit).
 - Cannot match the username, be only spaces, be a single repeated character, or be on a short common-password list.

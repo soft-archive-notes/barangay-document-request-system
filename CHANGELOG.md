@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — digital-first certificate verification (QR, signatory, fingerprint)
+
+### Added
+- `verify.php`: public certificate verification page opened by the certificate QR code. For a valid code on an approved request it shows **Verified Digital Copy**, document title, reference, holder name, purpose, approval date, Punong Barangay signatory, short fingerprint, and full SHA-256 fingerprint. Pending, rejected, unknown, malformed, or wrongly typed codes all show the same generic not-found message. Includes `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex, and per-IP rate limiting (60 requests per 10 minutes). Never shows address, birthdate, sex, contact details, or staff usernames.
+- `config/verification.php`: verification code generation (256-bit random, 64 lowercase hex), canonical SHA-256 document fingerprint, 16-character short fingerprint, canonical QR URL helper using the `app_base_url` setting, document title labels, safe signature filename validation, and `verification_ensure_for_request()` lazy issuance for approved requests. Tolerates the pre-migration schema.
+- `requests` columns: `verification_code CHAR(64) NULL` with unique index `uq_requests_verification`, `captain_signatory VARCHAR(120) NOT NULL DEFAULT ''`, `captain_signature_file VARCHAR(120) NOT NULL DEFAULT ''`, `cert_document_hash CHAR(64) NULL`.
+- `staff/dashboard.php`: approving a request now issues/snapshots the verification code, Punong Barangay signatory, signature image filename, and document fingerprint (rejections/pending requests never receive verification fields).
+- `staff/certificate.php`: renders a QR code block using the self-hosted `assets/vendor/qrcode.min.js` library, caption "DIGITALLY VERIFIED E-COPY", short fingerprint, canonical verification URL fallback, optional uploaded Punong Barangay signature image from the request snapshot, and signatory snapshot. Certificate issue date now follows the approval timestamp (fallback to today for legacy records). Legacy approved rows without these fields get them lazily when the certificate is opened; certificates still render without the QR block if the schema has not been migrated.
+- `barangay_settings` keys: `app_base_url` (official HTTPS site URL used in QR codes) and `captain_signature_file` (randomized server-side signature image filename).
+- `staff/settings.php`: Official site URL field (must be https://, no credentials/query/fragment, trailing slash stripped) and optional Punong Barangay signature upload (PNG/JPG/WebP up to 512 KB, validated with `finfo` + `getimagesize`, stored under `staff/signatures/` with a script-deny `.htaccess`, replace/remove support). Replacing or removing a signature keeps the old image file while any issued certificate still references it, so older certificates keep their original signature.
+- `schema.sql`: verification columns and unique index for fresh installs.
+- `staff/signatures/` is gitignored; `deploy.sh` excludes it so server-side signature uploads are preserved by FTP mirrors.
+- Unit checks for verification codes, fingerprint determinism/tamper sensitivity/signatory/code changes, canonical URLs, signature filename validation, and HTTPS `app_base_url` validation.
+
+### Changed
+- `staff/certificate.php` uses the snapshotted Punong Barangay name and signature image on old certificates even after settings or the current signature are updated.
+- Verification issuance uses compare-and-swap updates when snapshotting fields, so two concurrent first downloads of a legacy approved certificate cannot overwrite each other's verification code.
+- Documentation updated (`README.md`, `docs/MIGRATION.md`, `docs/OPERATIONS.md`, `docs/TEST_PLAN.md`) for the new migration SQL, deployment files, privacy notes, and verification tests.
+
+### Security notes
+- Verification QR codes contain only the official HTTPS `verify.php?code=...` URL; personal data is not embedded in the QR.
+- `app_base_url` should be set to the final official HTTPS domain before issuing live certificates; changing domains later would invalidate printed QR codes.
+- The QR verification is a server-attested digital verification with a recorded signatory and tamper-evident document fingerprint; it is not a government-recognized PKI electronic signature or digitally signed PDF yet.
+- No live deployment was performed. Apply the new migration statements before uploading the new files.
+
 ## Unreleased — account lifecycle, tracking, settings, and exports
 
 ### Added
