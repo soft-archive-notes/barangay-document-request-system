@@ -1,63 +1,32 @@
 # Changelog
 
-## Unreleased — digital-first certificate verification (QR, signatory, fingerprint)
+## Capstone release — Barangay Clearance only
 
-### Added
-- `verify.php`: public certificate verification page opened by the certificate QR code. For a valid code on an approved request it shows **Verified Digital Copy**, document title, reference, holder name, purpose, approval date, Punong Barangay signatory, short fingerprint, and full SHA-256 fingerprint. Pending, rejected, unknown, malformed, or wrongly typed codes all show the same generic not-found message. Includes `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex, and per-IP rate limiting (60 requests per 10 minutes). Never shows address, birthdate, sex, contact details, or staff usernames.
-- `config/verification.php`: verification code generation (256-bit random, 64 lowercase hex), canonical SHA-256 document fingerprint, 16-character short fingerprint, canonical QR URL helper using the `app_base_url` setting, document title labels, safe signature filename validation, and `verification_ensure_for_request()` lazy issuance for approved requests. Tolerates the pre-migration schema.
+### Scope
+- The portal is stripped to **Barangay Clearance only**; the other six document types are not present in the form, API, dashboard, tracking page, certificate wording, or verification titles.
+- Central scope helpers live in `config/document.php` (type `clearance`, title, certificate heading, minimum age 18, and clearance purposes).
+- Public form shows Barangay Clearance as a fixed document and requires a clearance purpose; the API rejects any other posted document type with HTTP 422.
+- Request references use the `CLR-YYYYMMDD-XXXXXX` format on submission, tracking, and dashboard lookup.
+- Dashboard, tracking, certificate, verification, and lazy verification issuance only read `document_type = 'clearance'` rows, so records belonging to other document types in a reused database stay hidden and untouched.
+
+### Digital-first certificate verification
+- `verify.php`: public verification page opened by the clearance QR code. For a valid code on an approved clearance it shows **Verified Digital Copy**, document title, reference, holder name, purpose, approval date, Punong Barangay signatory, short fingerprint, and full SHA-256 fingerprint. Pending, rejected, unknown, malformed, or non-clearance codes all show the same generic not-found message. Sends `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, and `Referrer-Policy: no-referrer`, and is rate-limited per IP.
+- `config/verification.php`: 256-bit random verification codes (64 lowercase hex), canonical SHA-256 document fingerprint, 16-character short fingerprint, canonical QR URL helper using the `app_base_url` setting, signature filename validation, and concurrency-safe lazy issuance for approved clearance rows. Tolerates the pre-migration schema.
 - `requests` columns: `verification_code CHAR(64) NULL` with unique index `uq_requests_verification`, `captain_signatory VARCHAR(120) NOT NULL DEFAULT ''`, `captain_signature_file VARCHAR(120) NOT NULL DEFAULT ''`, `cert_document_hash CHAR(64) NULL`.
-- `staff/dashboard.php`: approving a request now issues/snapshots the verification code, Punong Barangay signatory, signature image filename, and document fingerprint (rejections/pending requests never receive verification fields).
-- `staff/certificate.php`: renders a QR code block using the self-hosted `assets/vendor/qrcode.min.js` library, caption "DIGITALLY VERIFIED E-COPY", short fingerprint, canonical verification URL fallback, optional uploaded Punong Barangay signature image from the request snapshot, and signatory snapshot. Certificate issue date now follows the approval timestamp (fallback to today for legacy records). Legacy approved rows without these fields get them lazily when the certificate is opened; certificates still render without the QR block if the schema has not been migrated.
-- `barangay_settings` keys: `app_base_url` (official HTTPS site URL used in QR codes) and `captain_signature_file` (randomized server-side signature image filename).
-- `staff/settings.php`: Official site URL field (must be https://, no credentials/query/fragment, trailing slash stripped) and optional Punong Barangay signature upload (PNG/JPG/WebP up to 512 KB, validated with `finfo` + `getimagesize`, stored under `staff/signatures/` with a script-deny `.htaccess`, replace/remove support). Replacing or removing a signature keeps the old image file while any issued certificate still references it, so older certificates keep their original signature.
-- `schema.sql`: verification columns and unique index for fresh installs.
-- `staff/signatures/` is gitignored; `deploy.sh` excludes it so server-side signature uploads are preserved by FTP mirrors.
-- Unit checks for verification codes, fingerprint determinism/tamper sensitivity/signatory/code changes, canonical URLs, signature filename validation, and HTTPS `app_base_url` validation.
+- `staff/dashboard.php`: approving a clearance issues/snapshots the verification code, Punong Barangay signatory, signature filename, and document fingerprint. Rejections and pending rows never receive verification fields.
+- `staff/certificate.php`: prints the `BARANGAY CLEARANCE` title and clearance wording with a QR block using self-hosted `assets/vendor/qrcode.min.js`, short fingerprint, canonical verification URL, snapshotted signatory and signature image. Issue date follows the approval timestamp (falling back to today). Legacy approved rows get fields lazily; if the schema has not been migrated the certificate renders without the QR block.
+- `barangay_settings` keys: `app_base_url` (official HTTPS site URL for QR codes) and `captain_signature_file` (randomized server-side signature image filename).
+- `staff/settings.php`: Official site URL field (HTTPS only, no credentials/query/fragment, trailing slash stripped) and optional Punong Barangay signature upload (PNG/JPG/WebP up to 512 KB, validated with `finfo` and `getimagesize`, stored under `staff/signatures/` with a script-deny `.htaccess`, replace/remove support). Replacing or removing a signature keeps old image files while any issued certificate references them.
+- `staff/signatures/` is gitignored and excluded from deploy uploads so server-side signature uploads are preserved.
 
-### Changed
-- `staff/certificate.php` uses the snapshotted Punong Barangay name and signature image on old certificates even after settings or the current signature are updated.
-- Verification issuance uses compare-and-swap updates when snapshotting fields, so two concurrent first downloads of a legacy approved certificate cannot overwrite each other's verification code.
-- Documentation updated (`README.md`, `docs/MIGRATION.md`, `docs/OPERATIONS.md`, `docs/TEST_PLAN.md`) for the new migration SQL, deployment files, privacy notes, and verification tests.
+### Security and privacy
+- Signature uploads are admin-only and CSRF-protected.
+- Verification issuance uses compare-and-swap updates so concurrent first downloads of a legacy certificate cannot overwrite each other's code.
+- Verification QR codes contain only the official HTTPS `verify.php?code=...` URL; no personal data is embedded.
+- QR verification is a server-attested digital verification with a recorded signatory and tamper-evident document fingerprint. It is not a government-recognized PKI electronic signature or a digitally signed PDF yet.
+- `app_base_url` should be set to the final official HTTPS domain before issuing live clearances; changing domains later would invalidate printed QR codes.
 
-### Security notes
-- Verification QR codes contain only the official HTTPS `verify.php?code=...` URL; personal data is not embedded in the QR.
-- `app_base_url` should be set to the final official HTTPS domain before issuing live certificates; changing domains later would invalidate printed QR codes.
-- The QR verification is a server-attested digital verification with a recorded signatory and tamper-evident document fingerprint; it is not a government-recognized PKI electronic signature or digitally signed PDF yet.
-- No live deployment was performed. Apply the new migration statements before uploading the new files.
-
-## Unreleased — account lifecycle, tracking, settings, and exports
-
-### Added
-- `staff/account.php`: logged-in staff can change their own password (current password + confirmation required). Policy: 10–72 bytes, not username, not common/repeated; rate-limited.
-- Admin account actions on `staff/admin.php`: reset password (forces change at next login), disable/enable account, change role. Safeguards: no self-disable, no self-reset from admin page, last active admin cannot be disabled or demoted.
-- Staff schema fields: `status`, `session_version`, `must_change_password`, `last_login_at`, `password_changed_at`.
-- Per-request account validation in `staff/auth.php`: active status, `session_version`, current role, and forced password change are checked from the database on every staff page.
-- Absolute session timeout (12 hours) in addition to 30-minute idle timeout. Logout and timeout now clear the session cookie with matching attributes.
-- Authentication audit entries in `logs`: login success/failure/blocked/denied, logout, session expired/ended, password changed/reset, staff added/disabled/enabled/role changed.
-- Login hardening: dummy hash verification for unknown usernames, `password_needs_rehash` upgrade, `last_login_at` update, fresh CSRF token after login.
-- Public `track.php`: reference number + last name lookup, rate-limited per IP, shows minimal fields (document type, status, dates, staff remarks) and current office status.
-- Staff remarks and processed-by/at fields on approve/reject in `staff/dashboard.php`; remarks are shown on the request card and public tracking page.
-- Request filters preserved across approve/reject redirects; CSV export link for admins.
-- Admin `staff/logs.php`: filter by username, action, request number, and date range; pagination; CSV export (max 5000 rows).
-- Admin request CSV export in `staff/dashboard.php` (filtered by status/type, max 5000 rows, formula-injection safe).
-- `config/schema.php`, `config/accounts.php`, `config/settings.php`, `config/export.php` helper modules.
-- Admin `staff/settings.php`: edit barangay name/city/address/contacts/motto, officials, council members, and watermark toggle (default on; disabling requires explicit confirmation).
-- `barangay_settings` table (auto-created if absent; also in `schema.sql`).
-- Certificate now reads settings, prints the request reference number, and conditionally shows the `SAMPLE - NOT VALID` watermark.
-- Public form links to Track Request and shows a tracking hint after successful submission.
-- Extra security headers: `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies`.
-- Unit checks for password policy, username rules, settings validation/watermark confirmation, and CSV formula safety.
-- Documentation: `docs/MIGRATION.md`, `docs/OPERATIONS.md`, `docs/TEST_PLAN.md`.
-
-### Changed
-- `staff/login.php` uses a generic error message for disabled accounts and rate-limited/failed attempts; rehashes passwords when PHP's default algorithm changes.
-- `staff/auth.php` `log_action()` now accepts an explicit actor/staff id for pre-login events and truncates long actions/references.
-- `staff/certificate.php` uses settings with defaults matching the previous sample certificate so existing installs still render.
-- `deploy.sh` excludes `docs/`, `.github/`, and `CHANGELOG.md` from uploads/deletes.
-
-### Security notes
-- New code tolerates the old schema where practical, but status/role revocation and forced password change need the new columns. Apply `docs/MIGRATION.md` before using those features in production.
-- No live deployment was performed as part of this change set; it is committed locally and requires migration, backup, clean zip upload, and live verification.
-
-## f039ebc — Hardening and fixes
-- Hardened security headers/HTTPS, fixed office status handling, added schema and tests. See earlier session logs.
+### Tests and docs
+- Unit checks cover clearance scope helpers, verification codes, fingerprint determinism and tamper sensitivity, canonical URLs, signature filename validation, and HTTPS `app_base_url` validation.
+- Documentation rewritten for the capstone: `README.md`, `docs/TEST_PLAN.md`, `docs/MIGRATION.md`, and `docs/OPERATIONS.md`.
+- No live deployment or migration was performed as part of these commits.

@@ -152,7 +152,7 @@ page_top("Barangay Settings");
 
 <?php if ($error !== ""): ?><p class="error"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_GET["saved"]) && $_GET["saved"] === "1" && $error === ""): ?>
-  <p class="settings-ok">Barangay settings saved. New certificates will use these details.</p>
+  <p class="settings-ok">Barangay settings saved. New Barangay Clearances will use these details.</p>
 <?php endif; ?>
 
 <div style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap;">
@@ -189,7 +189,7 @@ page_top("Barangay Settings");
     <label style="margin-top:14px;">
       <span class="field-label">Official site URL (for certificate QR verification)</span>
       <input type="url" name="app_base_url" maxlength="200" placeholder="https://your-site.infinityfreeapp.com" value="<?= h($settings["app_base_url"] ?? "") ?>">
-      <span class="hint-text">Use the final HTTPS address of this system. QR codes printed on certificates point here, so set this before issuing live certificates. Leave blank only while testing; the current request domain will be used.</span>
+      <span class="hint-text">Use the final HTTPS address of this system. QR codes printed on Barangay Clearances point here, so set this before issuing live clearances. Leave blank only while testing; the current request domain will be used.</span>
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Officials</h2>
@@ -218,12 +218,12 @@ page_top("Barangay Settings");
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature</h2>
-    <p class="hint-text" style="margin:0 0 12px;">Approved certificates get a verification code, the Punong Barangay signatory snapshot, and a document fingerprint. Scanning the certificate QR code opens <code>verify.php</code> and confirms the approved record.</p>
+    <p class="hint-text" style="margin:0 0 12px;">Approved Barangay Clearances get a verification code, the Punong Barangay signatory snapshot, and a document fingerprint. Scanning the QR code on the clearance opens <code>verify.php</code> and confirms the approved record.</p>
     <div class="check-card">
       <?php if ($signatureUrl !== ""): ?>
       <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
         <img src="<?= h($signatureUrl) ?>" alt="Current Punong Barangay signature" style="max-height:70px; max-width:220px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:6px;">
-        <span class="hint-text" style="margin-top:0;">Current signature image. It appears above the Punong Barangay's name on certificates.</span>
+        <span class="hint-text" style="margin-top:0;">Current signature image. It appears above the Punong Barangay's name on Barangay Clearances.</span>
       </div>
       <?php endif; ?>
       <label style="display:block; margin-bottom:6px;" for="captain_signature">
@@ -243,7 +243,7 @@ page_top("Barangay Settings");
     <div class="check-card">
       <label>
         <input type="checkbox" name="watermark_enabled" value="1" <?= (($settings["watermark_enabled"] ?? "1") === "1") ? "checked" : "" ?>>
-        <span>Show the <strong>SAMPLE - NOT VALID</strong> watermark on certificates. Keep this checked while the system is used for demonstration or testing.</span>
+        <span>Show the <strong>SAMPLE - NOT VALID</strong> watermark on Barangay Clearances. Keep this checked while the system is used for demonstration or testing.</span>
       </label>
       <label>
         <input type="checkbox" name="confirm_watermark" value="1">

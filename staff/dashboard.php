@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/document.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -39,39 +40,19 @@ $statusFilter = strtolower(trim((string) ($_GET["status"] ?? "all")));
 if (!in_array($statusFilter, ["all", "pending", "approved", "rejected"], true)) {
     $statusFilter = "all";
 }
-// Document types (keep in step with index.html and api/submit-request.php)
-$docLabels = [
-    "indigency"  => "Certificate of Indigency",
-    "clearance"  => "Barangay Clearance",
-    "residency"  => "Certificate of Residency",
-    "business"   => "Business Clearance",
-    "good_moral" => "Good Moral Character",
-    "jobseeker"  => "First-Time Jobseeker",
-    "cedula"     => "Cedula Certification",
-];
-$docShort = [
-    "all" => "All types", "indigency" => "Indigency", "clearance" => "Clearance",
-    "residency" => "Residency", "business" => "Business", "good_moral" => "Good Moral",
-    "jobseeker" => "Jobseeker", "cedula" => "Cedula",
-];
-$typeFilter = strtolower(trim((string) ($_GET["type"] ?? "all")));
-if ($typeFilter !== "all" && !isset($docLabels[$typeFilter])) {
-    $typeFilter = "all";
-}
-function dash_url(string $status, string $type, int $page = 1): string {
+function dash_url(string $status, int $page = 1): string {
     $q = [];
     if ($status !== "all") { $q[] = "status=" . rawurlencode($status); }
-    if ($type !== "all") { $q[] = "type=" . rawurlencode($type); }
     if ($page > 1) { $q[] = "page=" . $page; }
     return "dashboard.php" . ($q ? "?" . implode("&", $q) : "");
 }
-function dash_pager(int $page, int $totalPages, int $total, string $status, string $type): string {
+function dash_pager(int $page, int $totalPages, int $total, string $status): string {
     if ($total === 0) { return ""; }
     $count = $total . " request" . ($total === 1 ? "" : "s");
     $info = '<div class="pager-info">' . ($totalPages > 1 ? "Page " . $page . " of " . $totalPages . " &middot; " : "") . $count . '</div>';
     if ($totalPages <= 1) { return '<nav class="pager">' . $info . '</nav>'; }
-    $btn = function (int $n, string $label) use ($status, $type): string {
-        return '<a class="pager-btn" href="' . h(dash_url($status, $type, $n)) . '">' . $label . '</a>';
+    $btn = function (int $n, string $label) use ($status): string {
+        return '<a class="pager-btn" href="' . h(dash_url($status, $n)) . '">' . $label . '</a>';
     };
     $out = '<nav class="pager" aria-label="Pages">' . $info . '<div class="pager-row">';
     $out .= $page > 1 ? $btn($page - 1, "&larr; Prev") : '<span class="pager-btn disabled">&larr; Prev</span>';
@@ -99,15 +80,14 @@ if (($_GET["export"] ?? "") === "csv") {
         exit("Admins only.");
     }
     if ($ref !== "") {
-        header("Location: " . dash_url($statusFilter, $typeFilter));
+        header("Location: " . dash_url($statusFilter));
         exit;
     }
     require_once __DIR__ . "/../config/export.php";
-    $where = [];
-    $params = [];
+    $where = ["document_type = ?"];
+    $params = [clearance_document_type()];
     if ($statusFilter !== "all") { $where[] = "status = ?"; $params[] = $statusFilter; }
-    if ($typeFilter !== "all") { $where[] = "document_type = ?"; $params[] = $typeFilter; }
-    $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+    $whereSql = " WHERE " . implode(" AND ", $where);
     try {
         $stmt = $pdo->prepare("SELECT * FROM requests" . $whereSql . " ORDER BY id DESC LIMIT 5000");
         $stmt->execute($params);
@@ -132,7 +112,7 @@ if (($_GET["export"] ?? "") === "csv") {
             $row["last_name"] ?? "",
             $row["first_name"] ?? "",
             $row["middle_name"] ?? "",
-            $docLabels[$row["document_type"] ?? ""] ?? ($row["document_type"] ?? ""),
+            clearance_title(),
             $row["purpose"] ?? "",
             $row["details"] ?? "",
             $row["sex"] ?? "",
@@ -172,19 +152,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if ($hasRemarks) {
                     $stmt = $pdo->prepare(
                         "UPDATE requests SET status = ?, remarks = ?, processed_by = ?, processed_at = NOW()
-                         WHERE id = ? AND status = 'pending'"
+                         WHERE id = ? AND status = 'pending' AND document_type = ?"
                     );
                     $stmt->execute([
                         $statuses[$action],
                         $remarks,
                         (string) ($_SESSION["username"] ?? ""),
                         (int) ($_POST["id"] ?? 0),
+                        clearance_document_type(),
                     ]);
                 } else {
                     $stmt = $pdo->prepare(
-                        "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending'"
+                        "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending' AND document_type = ?"
                     );
-                    $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0)]);
+                    $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0), clearance_document_type()]);
                 }
                 if ($stmt->rowCount() > 0) {
                     if ($statuses[$action] === "approved") {
@@ -197,9 +178,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $query = "ref=" . rawurlencode($ref);
                 if ($statusFilter !== "all") {
                     $query .= "&status=" . rawurlencode($statusFilter);
-                }
-                if ($typeFilter !== "all") {
-                    $query .= "&type=" . rawurlencode($typeFilter);
                 }
                 header("Location: dashboard.php?" . $query);
                 exit;
@@ -216,15 +194,14 @@ $page = max(1, (int) ($_GET["page"] ?? 1));
 $total = 0;
 $totalPages = 1;
 if ($ref !== "") {
-    $stmt = $pdo->prepare("SELECT * FROM requests WHERE request_number = ?");
-    $stmt->execute([$ref]);
+    $stmt = $pdo->prepare("SELECT * FROM requests WHERE request_number = ? AND document_type = ?");
+    $stmt->execute([$ref, clearance_document_type()]);
     $requests = $stmt->fetchAll();
 } else {
-    $where = [];
-    $params = [];
+    $where = ["document_type = ?"];
+    $params = [clearance_document_type()];
     if ($statusFilter !== "all") { $where[] = "status = ?"; $params[] = $statusFilter; }
-    if ($typeFilter !== "all") { $where[] = "document_type = ?"; $params[] = $typeFilter; }
-    $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+    $whereSql = " WHERE " . implode(" AND ", $where);
     $cnt = $pdo->prepare("SELECT COUNT(*) FROM requests" . $whereSql);
     $cnt->execute($params);
     $total = (int) $cnt->fetchColumn();
@@ -485,24 +462,17 @@ if ($ref === "") {
     echo '<div class="filter-pills">';
     foreach (["all" => "All", "pending" => "Pending", "approved" => "Approved", "rejected" => "Rejected"] as $key => $label) {
         $activeClass = $statusFilter === $key ? "filter-pill active" : "filter-pill";
-        $href = dash_url($key, $typeFilter);
+        $href = dash_url($key);
         echo '<a class="' . $activeClass . '" href="' . $href . '">' . h($label) . '</a>';
     }
     echo '</div>';
     if ($role === "admin") {
         echo '<div class="filter-pills">';
         echo '<a class="nav-btn" href="admin.php">Staff &amp; Settings</a>';
-        $exportUrl = dash_url($statusFilter, $typeFilter);
+        $exportUrl = dash_url($statusFilter);
         $exportUrl .= (strpos($exportUrl, "?") === false ? "?" : "&") . "export=csv";
         echo '<a class="nav-btn" href="' . h($exportUrl) . '" onclick="return confirm(\'Export contains resident personal data. Store it securely and delete when no longer needed. Continue?\')">Export CSV</a>';
         echo '</div>';
-    }
-    echo '</div>';
-
-    echo '<div class="filter-pills" style="margin-bottom:14px;">';
-    foreach ($docShort as $key => $label) {
-        $activeClass = $typeFilter === $key ? "filter-pill active" : "filter-pill";
-        echo '<a class="' . $activeClass . '" href="' . h(dash_url($statusFilter, $key)) . '">' . h($label) . '</a>';
     }
     echo '</div>';
 
@@ -518,7 +488,7 @@ if ($ref === "") {
         <form method="get">
           <label>
             <span class="field-label">Or enter request number</span>
-            <input name="ref" placeholder="IND-20261216-AB12CD" required>
+            <input name="ref" placeholder="CLR-20261220-AB12CD" required>
           </label>
           <div class="actions-row">
             <button>Find request</button>
@@ -533,9 +503,9 @@ if ($ref === "") {
 echo '<section class="group-card">';
 $heading = $ref !== ""
     ? "Matching Request"
-    : ($statusFilter === "all" ? "Recent Requests" : ucfirst($statusFilter) . " Requests");
+    : ($statusFilter === "all" ? "Barangay Clearance Requests" : ucfirst($statusFilter) . " Barangay Clearance Requests");
 echo '<h2 class="group-title">' . h($heading) . '</h2>';
-$pagerHtml = $ref === "" ? dash_pager($page, $totalPages, $total, $statusFilter, $typeFilter) : "";
+$pagerHtml = $ref === "" ? dash_pager($page, $totalPages, $total, $statusFilter) : "";
 echo $pagerHtml;
 
 if (!$requests) {
@@ -549,7 +519,7 @@ if (!$requests) {
         $badgeClass = in_array($status, ["pending", "approved", "rejected"], true) ? "badge-" . $status : "badge-pending";
         $details = trim((string) ($r["details"] ?? ""));
         $purposeLine = trim((string) ($r["purpose"] ?? "")) . ($details !== "" ? " — " . $details : "");
-        $docLabel = $docLabels[(string) ($r["document_type"] ?? "indigency")] ?? "Certificate of Indigency";
+        $docLabel = clearance_title();
         $bits = [];
         $sexText = trim((string) ($r["sex"] ?? ""));
         if ($sexText !== "") { $bits[] = $sexText; }
@@ -647,7 +617,7 @@ if ($ref === "") {
     try {
       const res = await fetch(location.href, {cache:"no-store"});
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-      const refs = doc.body.textContent.match(/IND-[0-9]{8}-[A-Z0-9]{6}/g) || [];
+      const refs = doc.body.textContent.match(/CLR-[0-9]{8}-[A-Z0-9]{6}/g) || [];
       if (!known) { known = new Set(refs); return; }
       if (refs.some(r => !known.has(r)) && !document.getElementById("new-banner")) {
         const b = document.createElement("button");

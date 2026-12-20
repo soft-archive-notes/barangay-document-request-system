@@ -7,20 +7,11 @@ require_once __DIR__ . "/config/database.php";
 require_once __DIR__ . "/config/ratelimit.php";
 require_once __DIR__ . "/config/office.php";
 require_once __DIR__ . "/config/schema.php";
+require_once __DIR__ . "/config/document.php";
 
 function track_h(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
 }
-
-$docLabels = [
-    "indigency"  => "Certificate of Indigency",
-    "clearance"  => "Barangay Clearance",
-    "residency"  => "Certificate of Residency",
-    "business"   => "Business Clearance",
-    "good_moral" => "Certificate of Good Moral Character",
-    "jobseeker"  => "First-Time Jobseeker Certification",
-    "cedula"     => "Cedula Certification",
-];
 
 $refInput = strtoupper(trim((string) ($_GET["ref"] ?? "")));
 $refInput = mb_substr($refInput, 0, 40);
@@ -36,7 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Too many tracking attempts. Please wait a few minutes and try again.";
     } else {
         rl_hit($pdo, "track_ip", rl_ip());
-        if (!preg_match('/^IND-\d{8}-[A-Z0-9]{6}$/', $refInput)
+        if (!preg_match('/^CLR-\d{8}-[A-Z0-9]{6}$/', $refInput)
             || $surnameInput === ""
             || mb_strlen($surnameInput) > 100) {
             $error = "Please enter a valid reference number and the last name used in the request.";
@@ -50,9 +41,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     }
                 }
                 $sql = "SELECT " . implode(", ", $fields) . " FROM requests
-                        WHERE request_number = ? AND LOWER(last_name) = LOWER(?) LIMIT 1";
+                        WHERE request_number = ? AND LOWER(last_name) = LOWER(?) AND document_type = ? LIMIT 1";
                 $stmt = $pdo->prepare($sql);
-                $stmt->execute([$refInput, $surnameInput]);
+                $stmt->execute([$refInput, $surnameInput, clearance_document_type()]);
                 $row = $stmt->fetch();
                 if ($row) {
                     $result = $row;
@@ -90,7 +81,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Track a Request — Barangay Document Request</title>
+<title>Track a Barangay Clearance Request — Barangay Service Portal</title>
 <style>
   :root {
     --bg: #f5f7fa; --surface: #fff; --subtle: #f0f3f8; --text: #111827; --muted: #5b6475;
@@ -157,7 +148,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
     <form method="post" action="track.php">
       <div class="field">
         <label for="ref">Reference Number</label>
-        <input type="text" id="ref" name="ref" value="<?= track_h($refInput) ?>" placeholder="IND-20261219-AB12CD" maxlength="40" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input type="text" id="ref" name="ref" value="<?= track_h($refInput) ?>" placeholder="CLR-20261220-AB12CD" maxlength="40" required autocomplete="off" autocapitalize="characters" spellcheck="false">
       </div>
       <div class="field">
         <label for="last_name">Last Name</label>
@@ -172,7 +163,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
   <section class="card" aria-live="polite">
     <div class="muted" style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">Matching Request</div>
     <div class="ref" style="margin:4px 0 8px;"><?= track_h($result["request_number"] ?? "") ?></div>
-    <p style="font-size:17px; font-weight:700; margin-bottom:4px;"><?= track_h($docLabels[$result["document_type"] ?? ""] ?? "Barangay Document") ?></p>
+    <p style="font-size:17px; font-weight:700; margin-bottom:4px;"><?= track_h(clearance_title()) ?></p>
     <p class="muted" style="margin-bottom:0;">Submitted <?= track_h($result["created_at"] ?? "") ?></p>
 
     <div class="status-box <?= track_h($status) ?>">

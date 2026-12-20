@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Barangay Document Request — Barangay Service Portal</title>
+  <title>Barangay Clearance Request — Barangay Service Portal</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -104,8 +104,8 @@
 
     <section class="card hero">
       <span class="card-label">Welcome</span>
-      <h1>Barangay Document Request</h1>
-      <p>Submit your document request online in a few quick steps and receive a reference number for barangay verification and processing.</p>
+      <h1>Barangay Clearance Request</h1>
+      <p>Submit your Barangay Clearance request online in a few quick steps and receive a reference number for barangay verification and processing.</p>
       <div class="actions">
         <a class="btn btn-primary" href="#request-form">Start a Request</a>
         <a class="btn btn-secondary" href="track.php">Track a Request</a>
@@ -131,7 +131,7 @@
         <div class="step-item">
           <div class="step-num">STEP 01</div>
           <div class="step-title">Enter Details</div>
-          <p class="step-desc">Provide your name, address, and reason for requesting the document.</p>
+          <p class="step-desc">Provide your name, address, and reason for requesting your Barangay Clearance.</p>
         </div>
         <div class="step-item">
           <div class="step-num">STEP 02</div>
@@ -141,7 +141,7 @@
         <div class="step-item">
           <div class="step-num">STEP 03</div>
           <div class="step-title">Barangay Review</div>
-          <p class="step-desc">Staff review and prepare your certificate according to office hours.</p>
+          <p class="step-desc">Staff review and prepare your Barangay Clearance according to office hours.</p>
         </div>
       </div>
     </section>
@@ -151,19 +151,12 @@
       <p class="section-sub">Fields marked with an asterisk (*) are required.</p>
       <div id="form-feedback" class="alert" role="alert"></div>
 
-      <form id="indigency-form" action="api/submit-request.php" method="POST" novalidate>
+      <form id="clearance-form" action="api/submit-request.php" method="POST" novalidate>
         <div class="field">
-          <label for="document_type">Document Type *</label>
-          <select id="document_type" name="document_type" required>
-            <option value="" selected disabled>Select a document</option>
-            <option value="indigency">Certificate of Indigency</option>
-            <option value="clearance">Barangay Clearance</option>
-            <option value="residency">Certificate of Residency</option>
-            <option value="business">Business Clearance</option>
-            <option value="good_moral">Certificate of Good Moral Character</option>
-            <option value="jobseeker">First-Time Jobseeker Certification</option>
-            <option value="cedula">Cedula (Certification)</option>
-          </select>
+          <label for="document_display">Document Requested</label>
+          <input type="hidden" id="document_type" name="document_type" value="clearance">
+          <input type="text" id="document_display" value="Barangay Clearance" readonly aria-readonly="true">
+          <span class="hint">This portal accepts Barangay Clearance requests only.</span>
         </div>
 
         <div class="form-grid">
@@ -203,15 +196,20 @@
         </div>
 
         <div class="field">
-          <label for="purpose">Purpose *</label>
+          <label for="purpose">Purpose of Clearance *</label>
           <select id="purpose" name="purpose" required>
-            <option value="" selected disabled>Select a document type first</option>
+            <option value="" selected disabled>Select a purpose</option>
+            <option value="Employment">Employment</option>
+            <option value="Government transaction">Government transaction</option>
+            <option value="ID application">ID application</option>
+            <option value="Travel">Travel</option>
+            <option value="Other">Other</option>
           </select>
         </div>
 
         <div class="field">
           <label for="details" id="details-label">Additional Details (Optional)</label>
-          <textarea id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief context if needed..."></textarea>
+          <textarea id="details" name="details" maxlength="255" placeholder="Employer, agency, or brief context if needed..."></textarea>
         </div>
 
         <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">Submit Request</button>
@@ -221,7 +219,7 @@
     <section id="from-creators" class="card creators-card" aria-labelledby="creators-heading">
       <span class="card-label">From the Creators</span>
       <h2 id="creators-heading" class="section-heading" style="margin-top: 6px;">Built for Everyday Access</h2>
-      <p>This portal was created to make requesting barangay documents clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
+      <p>This portal was created to make requesting a Barangay Clearance clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
       <p>We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</p>
     </section>
   </div>
@@ -232,7 +230,7 @@
       const noteEl = document.getElementById("status-note");
       const bannerEl = document.getElementById("status-banner");
       const refreshBtn = document.getElementById("refresh-status-btn");
-      const formEl = document.getElementById("indigency-form");
+      const formEl = document.getElementById("clearance-form");
       const submitBtn = document.getElementById("submit-btn");
       const feedbackEl = document.getElementById("form-feedback");
 
@@ -256,7 +254,7 @@
         } else if (normalized === "open") {
           pillEl.classList.add("pill-open");
           pillEl.textContent = "Open";
-          noteEl.textContent = noteText || "The office is currently accepting document requests.";
+          noteEl.textContent = noteText || "The office is currently accepting Barangay Clearance requests.";
         } else {
           applyStatusUnavailable();
         }
@@ -287,23 +285,12 @@
         }
       }
 
-      const typeEl = document.getElementById("document_type");
       const purposeEl = document.getElementById("purpose");
       const detailsEl = document.getElementById("details");
       const detailsLabel = document.getElementById("details-label");
-      // keep this list the same as the one in api/submit-request.php
-      const PURPOSES = {
-        indigency: ["Medical assistance", "Burial assistance", "School / scholarship", "Legal assistance", "Other"],
-        clearance: ["Employment", "Government transaction", "ID application", "Travel", "Other"],
-        residency: ["Employment", "School / scholarship", "Government transaction", "ID application", "Other"],
-        business: ["Business permit", "Business permit renewal", "Loan application"],
-        good_moral: ["Employment", "School / scholarship", "Travel", "Other"],
-        jobseeker: ["Employment"],
-        cedula: ["Employment", "Government transaction", "Business permit", "Other"]
-      };
-      const MIN_AGE = { indigency: 18, clearance: 18, residency: 18, business: 18, good_moral: 18, jobseeker: 18, cedula: 18 };
       const bdEl = document.getElementById("birthdate");
       const ageHint = document.getElementById("age-hint");
+      const MIN_AGE = 18;
       (function () { const t = new Date(); bdEl.max = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); })();
       function ageOf(v) {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
@@ -313,36 +300,17 @@
         if (t.getMonth() + 1 < +m[2] || (t.getMonth() + 1 === +m[2] && t.getDate() < +m[3])) a--;
         return a;
       }
-      function updateType() {
-        ageHint.textContent = "You must be at least " + (MIN_AGE[typeEl.value] || 18) + " years old.";
-        const list = PURPOSES[typeEl.value] || [];
-        purposeEl.innerHTML = "";
-        const ph = document.createElement("option");
-        ph.value = ""; ph.disabled = true; ph.selected = true;
-        ph.textContent = list.length ? "Select a purpose" : "Select a document type first";
-        purposeEl.appendChild(ph);
-        list.forEach(p => {
-          const o = document.createElement("option");
-          o.value = p; o.textContent = p;
-          purposeEl.appendChild(o);
-        });
-        if (list.length === 1) purposeEl.value = list[0];
-        updateDetailsRequirement();
-      }
       function updateDetailsRequirement() {
-        const biz = typeEl.value === "business";
         const other = purposeEl.value === "Other";
-        detailsLabel.textContent = biz
-          ? "Business Name and Type *"
-          : (other ? "Describe the Purpose *" : "Additional Details (Optional)");
-        detailsEl.required = biz || other;
-        detailsEl.placeholder = biz
-          ? "Example: Maria's Sari-Sari Store (retail)"
-          : (other ? "Briefly describe the purpose..." : "Hospital, school, or brief context if needed...");
+        detailsLabel.textContent = other ? "Describe the Purpose *" : "Additional Details (Optional)";
+        detailsEl.required = other;
+        detailsEl.placeholder = other
+          ? "Briefly describe the purpose..."
+          : "Employer, agency, or brief context if needed...";
       }
-      typeEl.addEventListener("change", updateType);
+      ageHint.textContent = "You must be at least " + MIN_AGE + " years old.";
       purposeEl.addEventListener("change", updateDetailsRequirement);
-      updateType();
+      updateDetailsRequirement();
 
       // error-notify: scroll to any error message and vibrate (Android Chrome)
       new MutationObserver(() => {
@@ -368,9 +336,14 @@
         const details = String(fd.get("details") || "").trim();
         const birthdate = String(fd.get("birthdate") || "").trim();
         const age = ageOf(birthdate);
-        if (!docType || !first || !last || !sex || !birthdate || !address || !purpose) {
+        if (docType !== "clearance") {
           feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please fill out the document type, your first name, last name, sex, birthdate, address, and purpose.";
+          feedbackEl.textContent = "This portal accepts Barangay Clearance requests only.";
+          return;
+        }
+        if (!first || !last || !sex || !birthdate || !address || !purpose) {
+          feedbackEl.className = "alert alert-error";
+          feedbackEl.textContent = "Please fill out your first name, last name, sex, birthdate, address, and purpose.";
           return;
         }
         if (age === null || age < 0 || age > 120) {
@@ -378,14 +351,9 @@
           feedbackEl.textContent = "Please enter a valid birthdate.";
           return;
         }
-        if (age < (MIN_AGE[docType] || 18)) {
+        if (age < MIN_AGE) {
           feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "You must be at least " + (MIN_AGE[docType] || 18) + " years old to request this document.";
-          return;
-        }
-        if (docType === "business" && !details) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please enter your business name and type.";
+          feedbackEl.textContent = "You must be at least " + MIN_AGE + " years old to request a Barangay Clearance.";
           return;
         }
         if (purpose === "Other" && !details) {
@@ -418,7 +386,7 @@
               qrBox.appendChild(cap);
             }
             formEl.reset();
-            updateType();
+            updateDetailsRequirement();
           } else {
             feedbackEl.className = "alert alert-error";
             feedbackEl.textContent = (data && data.error) ? data.error : "Could not submit your request. Please try again.";

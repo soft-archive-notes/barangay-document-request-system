@@ -1,5 +1,6 @@
--- Barangay Document Request System schema (MySQL / MariaDB, utf8mb4)
--- Fresh installs: import this file. Existing installs: see docs/MIGRATION.md.
+-- Barangay Clearance Request System schema (MySQL / MariaDB, utf8mb4)
+-- Scope: Barangay Clearance requests only.
+-- Fresh installs: import this file. Reusing an existing database? See docs/MIGRATION.md.
 
 CREATE TABLE IF NOT EXISTS staff (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -24,7 +25,7 @@ CREATE TABLE IF NOT EXISTS requests (
     sex VARCHAR(10) NOT NULL DEFAULT '',
     birthdate DATE DEFAULT NULL,
     address VARCHAR(255) NOT NULL,
-    document_type VARCHAR(30) NOT NULL,
+    document_type VARCHAR(30) NOT NULL DEFAULT 'clearance',
     purpose VARCHAR(100) NOT NULL,
     details VARCHAR(255) NOT NULL DEFAULT '',
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',

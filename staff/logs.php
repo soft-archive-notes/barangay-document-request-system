@@ -142,7 +142,7 @@ page_top("Activity Log");
     </label>
     <label>
       <span class="field-label">Request number</span>
-      <input name="request_number" value="<?= h($refFilter) ?>" maxlength="32" placeholder="IND-...">
+      <input name="request_number" value="<?= h($refFilter) ?>" maxlength="32" placeholder="CLR-...">
     </label>
     <label>
       <span class="field-label">From date</span>

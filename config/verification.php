@@ -7,6 +7,7 @@
 
 require_once __DIR__ . "/schema.php";
 require_once __DIR__ . "/settings.php";
+require_once __DIR__ . "/document.php";
 
 function verification_nonce_code(): string {
     return bin2hex(random_bytes(32));
@@ -81,21 +82,8 @@ function verification_public_url(string $baseUrl, string $code): string {
     return verification_clean_base_url($baseUrl) . "/verify.php?code=" . rawurlencode($code);
 }
 
-function verification_document_titles(): array {
-    return [
-        "indigency" => "Certificate of Indigency",
-        "clearance" => "Barangay Clearance",
-        "residency" => "Certificate of Residency",
-        "business" => "Barangay Business Clearance",
-        "good_moral" => "Certificate of Good Moral Character",
-        "jobseeker" => "First-Time Jobseeker Certification",
-        "cedula" => "Certification for Cedula",
-    ];
-}
-
-function verification_document_title(string $type): string {
-    $titles = verification_document_titles();
-    return $titles[$type] ?? "Barangay Document";
+function verification_document_title(string $type = ""): string {
+    return clearance_title();
 }
 
 function verification_signature_file_valid(string $name): string {
@@ -159,8 +147,8 @@ function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
     }
     try {
         for ($round = 0; $round < 3; $round++) {
-            $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? AND status = 'approved'");
-            $stmt->execute([$requestId]);
+            $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? AND status = 'approved' AND document_type = ?");
+            $stmt->execute([$requestId, clearance_document_type()]);
             $r = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$r) {
                 return null;
@@ -209,7 +197,7 @@ function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
             $update = $pdo->prepare(
                 "UPDATE requests
                  SET verification_code = ?, captain_signatory = ?, captain_signature_file = ?, cert_document_hash = ?
-                 WHERE id = ? AND status = 'approved'
+                 WHERE id = ? AND status = 'approved' AND document_type = ?
                    AND COALESCE(verification_code, '') = ?
                    AND captain_signatory = ?
                    AND COALESCE(captain_signature_file, '') = ?"
@@ -219,7 +207,7 @@ function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
                 try {
                     $update->execute([
                         $code, $signatory, $signatureSnapshot, $hash,
-                        $requestId, $storedCode, $storedSignatory, $storedSignature,
+                        $requestId, clearance_document_type(), $storedCode, $storedSignatory, $storedSignature,
                     ]);
                     if ($update->rowCount() === 0) {
                         // Another request changed this row between SELECT and

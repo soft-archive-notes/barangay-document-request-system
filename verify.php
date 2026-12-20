@@ -14,6 +14,7 @@ require_once __DIR__ . "/config/database.php";
 require_once __DIR__ . "/config/ratelimit.php";
 require_once __DIR__ . "/config/schema.php";
 require_once __DIR__ . "/config/verification.php";
+require_once __DIR__ . "/config/document.php";
 
 function vh(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
@@ -44,9 +45,9 @@ if (rl_too_many($pdo, "verify_ip", rl_ip(), 60, 600)) {
     if (verification_code_is_valid($code) && verification_columns_ready($pdo)) {
         try {
             $stmt = $pdo->prepare(
-                "SELECT * FROM requests WHERE verification_code = ? AND status = 'approved' LIMIT 1"
+                "SELECT * FROM requests WHERE verification_code = ? AND status = 'approved' AND document_type = ? LIMIT 1"
             );
-            $stmt->execute([$code]);
+            $stmt->execute([$code, clearance_document_type()]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($row) {
                 $verified = verification_ensure_for_request($pdo, (int) $row["id"]);
@@ -172,7 +173,7 @@ if ($result) {
   <section class="card verified-card">
     <span class="pill pill-ok">&#10003; Verified Digital Copy</span>
     <h1>Approved <?= vh($title) ?></h1>
-    <p class="subtitle">This certificate matches an approved record in the <?= vh($barangayName) ?> document system.</p>
+    <p class="subtitle">This certificate matches an approved record in the <?= vh($barangayName) ?> Barangay Clearance system.</p>
 
     <?php if ($watermarkEnabled): ?>
     <p class="sample-note">SAMPLE - NOT VALID: This record is part of a demonstration or test copy and is not an official issuance.</p>

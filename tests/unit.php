@@ -5,6 +5,7 @@ require __DIR__ . "/../config/office.php";
 require __DIR__ . "/../config/accounts.php";
 require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
+require __DIR__ . "/../config/document.php";
 require __DIR__ . "/../config/verification.php";
 
 $failures = [];
@@ -96,6 +97,13 @@ $tooManyMembers = implode("\n", array_map(fn($i) => "Member $i", range(1, 21)));
 [$cleanTooMany, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["council_members" => $tooManyMembers]));
 check("settings reject more than 20 council members", $settingsErrors !== []);
 
+// Barangay Clearance scope configuration.
+check("clearance scope uses the clearance document type", clearance_document_type() === "clearance");
+check("clearance title is Barangay Clearance", clearance_title() === "Barangay Clearance" && clearance_certificate_title() === "BARANGAY CLEARANCE");
+check("clearance minimum age is 18", clearance_min_age() === 18);
+check("clearance purposes include Other and standard options", clearance_purposes() === ["Employment", "Government transaction", "ID application", "Travel", "Other"]);
+check("verification title stays Barangay Clearance", verification_document_title("clearance") === "Barangay Clearance");
+
 // Document verification helpers (pure, no database needed).
 $codeA = verification_nonce_code();
 $codeB = verification_nonce_code();
@@ -103,7 +111,7 @@ check("verification code is 64 lowercase hex characters", verification_code_is_v
 check("verification codes are unique", $codeA !== $codeB);
 check("verification rejects uppercase and short codes", !verification_code_is_valid(strtoupper($codeA)) && !verification_code_is_valid("abc123"));
 $sampleRequest = [
-    "request_number" => "IND-20261220-ABC123",
+    "request_number" => "CLR-20261220-ABC123",
     "document_type" => "clearance",
     "first_name" => "Juan",
     "middle_name" => "Santos",

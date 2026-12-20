@@ -7,6 +7,7 @@ date_default_timezone_set("Asia/Manila");
 
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/ratelimit.php";
+require_once __DIR__ . "/../config/document.php";
 
 // Slow down spam: at most 8 requests per visitor and 60 in total every 10 minutes
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -35,27 +36,21 @@ $last = trim($_POST["last"] ?? "");
 $sex = trim($_POST["sex"] ?? "");
 $birthdate = trim($_POST["birthdate"] ?? "");
 $address = trim($_POST["address"] ?? "");
-$docType = trim($_POST["document_type"] ?? "");
+$requestedType = strtolower(trim((string) ($_POST["document_type"] ?? clearance_document_type())));
+if ($requestedType === "") { $requestedType = clearance_document_type(); }
 $purpose = trim($_POST["purpose"] ?? "");
 $details = trim($_POST["details"] ?? "");
 
-// Allowed document types and the purposes allowed for each
-// (keep this list the same as the one in index.html)
-$docs = [
-    "indigency" => ["Medical assistance", "Burial assistance", "School / scholarship", "Legal assistance", "Other"],
-    "clearance" => ["Employment", "Government transaction", "ID application", "Travel", "Other"],
-    "residency" => ["Employment", "School / scholarship", "Government transaction", "ID application", "Other"],
-    "business"  => ["Business permit", "Business permit renewal", "Loan application"],
-    "good_moral" => ["Employment", "School / scholarship", "Travel", "Other"],
-    "jobseeker" => ["Employment"],
-    "cedula"    => ["Employment", "Government transaction", "Business permit", "Other"],
-];
+// This portal accepts Barangay Clearance requests only.
+$docType = clearance_document_type();
+$purposes = clearance_purposes();
+$minAge = clearance_min_age();
 
-// Minimum age per document type (change the numbers here and in index.html)
-$minAge = [
-    "indigency" => 18, "clearance" => 18, "residency" => 18, "business" => 18,
-    "good_moral" => 18, "jobseeker" => 18, "cedula" => 18,
-];
+if ($requestedType !== $docType) {
+    http_response_code(422);
+    echo json_encode(["error" => "This portal accepts Barangay Clearance requests only."]);
+    exit;
+}
 
 // Check the birthdate and work out the age today (Philippine time)
 $age = null;
@@ -68,9 +63,9 @@ if ($age === null || $age > 120) {
     echo json_encode(["error" => "Please enter a valid birthdate."]);
     exit;
 }
-if (isset($minAge[$docType]) && $age < $minAge[$docType]) {
+if ($age < $minAge) {
     http_response_code(422);
-    echo json_encode(["error" => "You must be at least " . $minAge[$docType] . " years old to request this document."]);
+    echo json_encode(["error" => "You must be at least " . $minAge . " years old to request a Barangay Clearance."]);
     exit;
 }
 
@@ -80,9 +75,7 @@ if (
     $last === "" ||
     $address === "" ||
     !in_array($sex, ["Male", "Female"], true) ||
-    !isset($docs[$docType]) ||
-    !in_array($purpose, $docs[$docType], true) ||
-    ($docType === "business" && $details === "")
+    !in_array($purpose, $purposes, true)
 ) {
     http_response_code(422);
     echo json_encode(["error" => "Please provide valid information."]);
@@ -143,7 +136,7 @@ try {
         for ($i = 0; $i < 6; $i++) {
             $randCode .= $chars[random_int(0, strlen($chars) - 1)];
         }
-        $reference = "IND-" . date("Ymd") . "-" . $randCode;
+        $reference = "CLR-" . date("Ymd") . "-" . $randCode;
         $checkStmt->execute([$reference, $id]);
     } while ((int)$checkStmt->fetchColumn() > 0);
 
