@@ -9,6 +9,7 @@ require __DIR__ . "/../config/verification.php";
 require __DIR__ . "/../config/requests.php";
 require __DIR__ . "/../config/processing.php";
 require __DIR__ . "/../config/audit.php";
+require __DIR__ . "/../config/reports.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -255,6 +256,25 @@ check("zero processing days targets same day", processing_target_date($procZero,
 check("overdue pending request detected", processing_is_overdue($procDefaults, "2020-01-02 09:00:00", "clearance", "pending"));
 check("approved request is never overdue", !processing_is_overdue($procDefaults, "2020-01-02 09:00:00", "clearance", "approved"));
 check("processing label singular/plural", processing_days_label(1)[0] === "within 1 working day" && processing_days_label(2)[1] === "sa loob ng 2 araw ng trabaho");
+
+// Monthly report helpers.
+$decBounds = report_month_bounds("2026-12");
+check("report month bounds valid", $decBounds !== null && $decBounds["start"] === "2026-12-01 00:00:00" && $decBounds["end"] === "2027-01-01 00:00:00" && $decBounds["end_date"] === "2026-12-31" && $decBounds["label"] === "December 2026");
+check("report month rejects invalid values", report_month_bounds("2026-13") === null && report_month_bounds("2026-00") === null && report_month_bounds("26-12") === null && report_month_bounds("2026-12-01") === null);
+check("report shift month across year boundaries", report_shift_month("2026-01", -1) === "2025-12" && report_shift_month("2026-12", 1) === "2027-01");
+check("report age on date", report_age_on("1966-12-20", "2026-12-19") === 59 && report_age_on("1966-12-20", "2026-12-20") === 60);
+check("report age rejects invalid or future birthdates", report_age_on("0000-00-00", "2026-12-20") === null && report_age_on("2027-01-01", "2026-12-20") === null && report_age_on("", "2026-12-20") === null);
+check("report turnaround hours", report_turnaround_hours("2026-12-20 09:00:00", "2026-12-21 09:00:00") === 24.0);
+check("report turnaround rejects missing/negative", report_turnaround_hours("", "2026-12-21 09:00:00") === null && report_turnaround_hours("2026-12-21 09:00:00", "2026-12-20 09:00:00") === null);
+check("report format hours", report_format_hours(1.0) === "1 hour" && report_format_hours(24.0) === "1 day" && report_format_hours(null) === "—");
+check("report small cell suppression", report_suppressed(0) === false && report_suppressed(1) === true && report_suppressed(4) === true && report_suppressed(5) === false);
+check("report cell/CSV formatting", report_cell(0) === "0" && report_cell(3) === "Fewer than 5 (suppressed)" && report_cell(7) === "7" && report_csv_cell(4) === "<5 (suppressed)");
+check("report percent hides suppressed cells", report_percent(3, 100) === null && report_percent(25, 100) === 25.0 && report_percent(0, 0) === null && report_percent(0, 10) === 0.0);
+check("report percent text", report_percent_text(25.0) === "25.0%" && report_percent_text(null) === "—");
+check("report source labels", report_source_label("online") === "Online" && report_source_label("walk_in") === "Walk-in / assisted" && report_source_label("x") === "Unknown");
+$rangeOk = report_date_range("2026-12-01", "2026-12-31");
+check("report date range valid", $rangeOk !== null && $rangeOk["start"] === "2026-12-01 00:00:00" && $rangeOk["end"] === "2027-01-01 00:00:00");
+check("report date range rejects invalid/reversed/too long", report_date_range("2026-12-31", "2026-12-01") === null && report_date_range("2026-02-30", "2026-03-01") === null && report_date_range("2025-01-01", "2026-12-31") === null);
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");

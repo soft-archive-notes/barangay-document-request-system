@@ -4,7 +4,8 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
-- Latest slice (2026-12-23, branch `kilo-work-groupb` based on `5205d77`, NOT pushed/deployed): Phase 4 Group B core (S2 + S3) — audit hash chain, request source column, retention page + verification tombstones, minimal-disclosure QR with expiry/revocation/HMAC signature. See "Phase 4 Group B" below. Needs one migration bundle applied (`staff/db-upgrade.php`) and a deploy after Group B is merged. Fees/OR (S5) deferred until fee schedule/exemptions are confirmed.
+- Latest slice (2026-12-23, branch `kilo-work-reports` stacked on `kilo-work-groupb`, NOT pushed/deployed): Phase 4 S4 monthly analytics + treasurer CSV — admin-only `staff/reports.php` + `config/reports.php` (month picker, KPI cards, source/document/equity breakdowns with small-cell suppression, print/Save-as-PDF report, summary/detail/treasurer CSVs, optional fees/OR block, graceful pre-migration source guard). No new schema; relies on Group B `requests.source`. See "Phase 4 S4" below.
+- Phase 4 Group B core (2026-12-23, branch `kilo-work-groupb` based on `5205d77`, NOT pushed/deployed): S2 + S3 — audit hash chain, request source column, retention page + verification tombstones, minimal-disclosure QR with expiry/revocation/HMAC signature. See "Phase 4 Group B" below. Needs one migration bundle applied (`staff/db-upgrade.php`) and a deploy after Group B is merged. Fees/OR (S5) deferred until fee schedule/exemptions are confirmed.
 - Slice 1 (2026-12-23, `kilo-work` `5205d77`, pushed): Phase 4 1A+1B + survey button + edit-certificate preview fix (see "Phase 4 slice 1" below). Background deploy started 07:28; InfinityFree became unreachable during upload (index/privacy transferred, track stalled/retrying), so confirm deploy completion in `/data/data/com.termux/files/usr/tmp/kilo/deploy-5205d77.log` and live before declaring slice 1 deployed.
 - Group B database migration — PENDING on live DB. After Group B deploy: back up DB, run `staff/db-upgrade.php` (UPGRADE) so every row reads Applied, then test.
 - Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED and DEPLOYED on main `kilo-work` (`a4968f2`); deploy completed 2026-12-22. Capstone port + Phase 3 usability test still pending.
@@ -30,6 +31,21 @@ Implemented on worktree branch `kilo-work-groupb` (based on `5205d77`); single a
 - **Migration additions**: `requests.source`, `requests.verification_expires_at`, `requests.verification_revoked_at`, `requests.verification_revoked_reason`, `logs.prev_hash`, `logs.entry_hash`, table `verification_tombstones`; new settings defaults (`verification_valid_days`, `verification_hmac_key`, retention days, `audit_chain_anchor`).
 - **Tests**: `tests/unit.php` adds checks for Group B settings bounds, QR signing key ignored from POST, HMAC sign/verify, signed URL, masked name, expiry date, status precedence (valid/expired/revoked/replaced), audit entry hash determinism/prev/content sensitivity. `php -l` clean on all PHP files; `git diff --check` clean.
 - **Deliberately deferred**: fees/exemption/OR fields and release log (S5) still need fee schedule + exemption decisions; analytics (S4) and capstone port not started; proot clone not yet synced to Group B.
+
+## Phase 4 S4 — monthly analytics + treasurer CSV (2026-12-23)
+
+Implemented on worktree branch `kilo-work-reports` (stacked on Group B commit `47aa8f5`); no new schema/migration. Not deployed; live DB does not need another upgrade for this slice beyond Group B.
+
+- New `config/reports.php` pure helpers: month validation/bounds/shift (Asia/Manila), age on date, turnaround hours/format, small-cell suppression threshold 5, percentage/text, source labels, treasurer date-range validation (max 366 days); all covered in `tests/unit.php`.
+- New admin-only `staff/reports.php` (linked from `staff/admin.php` as Monthly Report):
+  - Month picker (prev/next/current), printable A4 report (browser Print / Save as PDF; hides toolbar) with barangay header, month, prepared-by line, generated timestamp.
+  - KPI cards: total, approved, rejected, pending, average turnaround (created → processed); request source split (online/walk-in/unknown, pre-migration falls back to all online with notice); top document types; senior citizens age 60+ at request date; repeat requesters (same name+birthdate, 2+ requests in month, aggregate count only).
+  - Small breakdown cells (1–4) show "Fewer than 5 (suppressed)" and suppressed shares; aggregate-only page/print (no raw resident names/birthdates).
+  - Optional fees/OR summary renders when `fee_amount`/`fee_exempt` columns exist (future S5), else explanatory note.
+  - Exports (admin-only, CSRF-free GET like logs export, formula-safe via `config/export.php`, logged in activity log, 5,000-row cap): monthly summary CSV (aggregate), monthly detail CSV (raw resident data with confirm warning), treasurer reconciliation CSV for a validated date range with stable fee/exempt/OR headers (blanks until S5 columns exist).
+- Docs updated: `README.md`, `docs/TEST_PLAN.md` (checks 88–94), `docs/OPERATIONS.md`, `WORK_BREAKDOWN.md`.
+- Checks: `php -l` clean on changed/new PHP, `php tests/unit.php` all pass, `git diff --check` clean.
+- Next: merge Group B then reports to `kilo-work`, deploy after `5205d77` deploy finishes and host is stable, run Database Upgrade, verify live.
 
 ## Error check / update review (2026-12-22)
 Found and fixed:

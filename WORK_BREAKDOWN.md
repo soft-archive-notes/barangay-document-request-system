@@ -147,7 +147,7 @@ parts afterward.
 | **S1 — Compliance slice** | 1A consent on step 1 + versioned notice, 1B processing targets, survey button, edit-certificate fix | `index.html`, `privacy.php`, `config/settings.php`, `config/processing.php`, `config/requests.php` | Done this pass |
 | **S2 — Audit log** | 1F hash chain, extra action logging | `config/audit.php`, `staff/logs.php`, `staff/auth.php`, `staff/retention.php` | Implemented in Group B pass |
 | **S3 — Verification + retention** | 1H tombstones, 1I minimal QR + expiry/revocation, source column, retention page | `verify.php`, `config/verification.php`, `staff/retention.php`, `staff/dashboard.php` | Implemented in Group B pass |
-| **S4 — Analytics** | 1C source column, 1K reports, 1L treasurer CSV | new `staff/reports.php` (isolated) | After Group B migration; safe parallel |
+| **S4 — Analytics** | 1C source column, 1K reports, 1L treasurer CSV | `config/reports.php`, new `staff/reports.php`, `staff/admin.php` link | Implemented on `kilo-work-reports` (stacked on Group B); safe parallel |
 | **S5 — Fees / OR** | 1J fee fields, release flow, 1E release log | `staff/dashboard.php`, new `staff/release-log.php` | Serialize with S2 on dashboard |
 | **S6 — White-label / backup** | 1C profile import/export, 1D backup page, docs | new files + `config/settings.php` | Last; low risk |
 
@@ -166,6 +166,7 @@ parts afterward.
 - [ ] Verify live: submit request on phone, check target line, Track page, survey button
 - [x] S2 + S3 core (Group B migration bundle) implemented on `kilo-work-groupb`
 - [ ] Run Database Upgrade after Group B deploy, then verify live audit chain / retention / QR
+- [x] S4 monthly analytics + treasurer CSV implemented on `kilo-work-reports` (stacked on Group B; no new schema)
 - [ ] S5 fees/OR remains deferred until fee schedule + exemption list are confirmed
 - [ ] Port proven slices to `capstone-clearance` (Track 2)
 

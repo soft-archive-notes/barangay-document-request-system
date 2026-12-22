@@ -141,3 +141,15 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 
 - Tester: ______________________  Date: ____________  Environment: local / staging / live
 - Notes/issues: ________________________________________________________________
+
+## S4 report checks — monthly analytics + treasurer CSV (Group B migration recommended)
+
+| # | Test | Steps | Expected |
+|---|---|---|---|
+| 88 | Reports access control | Log in as staff (non-admin) and open `staff/reports.php`; log in as admin and open Staff accounts → Monthly Report | Non-admin gets 403; admin sees month picker, KPI cards, source/document/equity sections, print button, and CSV links |
+| 89 | Report totals match SQL | Pick a month with known requests; compare total/approved/rejected/pending, source split, document breakdown, and average turnaround with manual SQL on `requests.created_at` in that month | Numbers match; old rows before `source` column count as Online |
+| 90 | Small-cell suppression | Pick/create a month where a source or document type has 1–4 requests | That cell shows "Fewer than 5 (suppressed)" and its share shows "—"; counts ≥5 display normally |
+| 91 | Printable report | Click Print / Save as PDF, preview A4 | Barangay header, month, prepared-by line, KPI cards, tables print cleanly; toolbar/buttons/export box hidden; no raw resident names or birthdates on the page |
+| 92 | Summary + detail CSV | Download monthly summary CSV and detail CSV | Summary has aggregate rows only; detail has raw request rows and asks for confirmation; both are admin-only, formula-safe, logged in Activity Log |
+| 93 | Treasurer CSV | Choose a date range and download treasurer CSV | One row per request in range with stable fee/exempt/OR columns (blank until fees/OR fields exist); invalid/reversed/>366-day range returns 400; action logged |
+| 94 | Pre-migration tolerance | On an old schema without `requests.source` (staging), open reports | Page still loads, shows notice that source tracking needs the upgrade, and counts all requests as Online |
