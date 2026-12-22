@@ -4,7 +4,8 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
-- Check website error + review recent updates — DONE (fixes applied, not committed/deployed).
+- Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
+- QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
 - Compare barangay clearance with the main features and list what's missing — DONE.
 - Solidify the plan before changing code — DONE.
 - Rotate MySQL password + FTP-deploy config/database.php — DONE (see Rotation log below).
@@ -19,6 +20,89 @@ Found and fixed:
 3. `config/schema.php` allowed-table list omitted `certificate_edits`, so `verify.php`'s replaced-code lookup always returned empty. Added it.
 Tests: `php -l` clean on changed PHP files; `php tests/unit.php` all 46 checks passed.
 Still needed on live: apply the new `ALTER TABLE requests ADD COLUMN consent_given_at ..., privacy_notice_version ...` migration (backup first). Not deployed. Note: live phpMyAdmin reported `#1060 Duplicate column name 'consent_given_at'`, so that column already exists there; `privacy_notice_version` still needs to be checked/added (migration SQL is now split into two single-column statements).
+## Plan — QR verification / certificate polish (2026-12-22)
+
+Stack: PHP 8 + MySQL/PDO, vanilla JS, Apache `.htaccess`, vendored `qrcode.min.js`
+and `html5-qrcode.min.js`. No framework/build step.
+
+Findings from current code:
+- `config/certificate_render.php::certificate_logo()` emits relative `<img src="seal.png">`
+  / `<img src="bagong.png">`. Files exist locally (`staff/seal.png` 600x600,
+  `staff/bagong.png` 600x300) and are tracked, but `deploy.sh` intentionally
+  excludes `seal.png`/`bagong.png`, so the live server must have them separately.
+  Relative URLs can also break in saved/printed copies. CSP already allows
+  `img-src 'self' data:`, so Base64 data URIs are safe.
+- Certificate QR: `.verify-qr` is `0.95in` (~91px) with only `3px` padding and a
+  black border; JS renders a `104px` canvas. `qrcode.min.js` defaults to high
+  error correction (`H`) and has no built-in quiet zone, so the code is denser
+  and has too little white margin.
+- Verification URL: `verification_public_url()` returns
+  `<base>/verify.php?code=<64 hex>` (~105 chars). That makes the QR dense.
+- `verify.php` already verifies approved rows and shows title, reference,
+  holder, purpose, approval date, signatory, short + full fingerprint. Missing /
+  malformed / unknown / tampered codes get the generic "No matching approved
+  certificate found." page (privacy-preserving); replaced codes show
+  "Certificate Corrected"; rate limit is 60 req / 10 min per IP.
+- Placeholders: defaults in `config/settings.php` still have
+  `HON. JUAN DELA CRUZ`, `SAMPLE MEMBER 1..7`, `HON. SAMPLE SK CHAIRMAN`,
+  `SAMPLE SECRETARY`, `SAMPLE TREASURER`; fallbacks in
+  `config/certificate_render.php` and `config/verification.php` say
+  `HON. SAMPLE PUNONG BARANGAY`. `watermark_enabled` defaults to `1`
+  (`SAMPLE - NOT VALID`). Live DB `barangay_settings` values override defaults
+  once saved in Admin → Barangay Settings.
+
+### 1. Fix header assets
+- Change `certificate_logo()` to read the server-side file and return an inline
+  `data:<mime>;base64,...` URI (validate PNG/JPEG/WebP, cap size), with the
+  current dashed-circle placeholder fallback if the file is missing/unreadable.
+  This keeps logos in print/PDF saves and avoids relative-path breakage.
+- Verify `staff/seal.png` and `staff/bagong.png` exist on the live server
+  (deploy excludes them); upload manually via File Manager/FTP if missing.
+- Add a unit check for the data-URI helper.
+
+### 2. Improve QR readability + URL structure
+- QR CSS/JS: display ~1.25in–1.35in (~120px on screen) with a proper white
+  quiet zone (>= 4 modules, e.g. `padding: 8–10px`, white background, subtle
+  outer border); render canvas at higher resolution (e.g. 240–300px) so print
+  stays sharp; set `correctLevel: QRCode.CorrectLevel.M`, pure `#000`/`#fff`.
+- Short URL: add `.htaccess` rewrite `^v/([a-f0-9]{32,64})/?$ -> verify.php?code=$1`
+  and have `verification_public_url()` return `<base>/v/<code>`.
+- Option (recommended for density): issue new codes as 32 hex chars (128-bit)
+  via `bin2hex(random_bytes(16))`; accept both 32- and 64-hex in
+  `verification_code_is_valid()` so old codes/QRs still verify. Update
+  `tests/unit.php`, `docs/TEST_PLAN.md`, `README.md`, `docs/OPERATIONS.md`,
+  `docs/MIGRATION.md` and schema comments accordingly. With `/v/` + 32 hex +
+  ECC M the QR drops to roughly version 4–5 (~33–37 modules) vs ~61 now.
+  Alternative: keep 64 hex (256-bit) and only shorten the route; QR stays dense.
+- Update unit check for canonical URL and code format.
+
+### 3. Test verification endpoint
+- Unit tests: URL format, 32/64 code validation, uppercase normalization still
+  works, tampered/invalid/missing codes rejected, fingerprint mismatch changes.
+- Manual/staging tests with a real approved request: scan printed/saved QR;
+  confirm `verify.php` shows the same Reference No., short fingerprint, resident
+  name, issuance/approval date and signatory as the certificate; change one
+  character in the code and confirm generic "No matching approved certificate
+  found." (equivalent to "Invalid or Unverified Record"); confirm no address /
+  birthdate / contact data; confirm replaced code after certificate edit shows
+  "Certificate Corrected"; check rate-limit 429.
+- Optional: adjust not-found heading copy to "Invalid or Unverified Record" if
+  the user prefers that exact wording (keep generic body for privacy).
+
+### 4. Replace placeholder data before live use
+- Obtain the current Barangay Estefania officials list from the user/barangay;
+  enter via Admin → Barangay Settings (Punong Barangay, SK Chair, Secretary,
+  Treasurer, council members one per line without "HON."; certificate prepends
+  "HON." to members). Save and confirm new certificates + verify page show real
+  names.
+- Optionally update `config/settings.php` defaults (and replace the
+  `HON. SAMPLE PUNONG BARANGAY` fallback with a neutral fallback) only after
+  real names are confirmed — do not guess official names.
+- Keep `SAMPLE - NOT VALID` watermark enabled until the barangay authorizes live
+  issuance; then disable in Settings with the confirmation checkbox.
+- Note: already-approved certificates keep their snapshotted captain name;
+  updating an old certificate requires the Edit Certificate flow (rotates QR).
+
 ## Findings
 - Barangay Clearance (`clearance`) has full feature parity with all other document types: request form (purposes Employment/Government transaction/ID application/Travel/Other, min age 18), dashboard approve/reject with remarks + Print certificate link, `BARANGAY CLEARANCE` certificate title/body, public track.php lookup, and verify.php QR verification.
 - No clearance-specific gaps. System-wide gaps (docs/OPERATIONS.md known limitations): no email/SMS, no public file uploads, no online payments, no PDF certificate snapshots, QR verification is not PKI/e-signature, no MySQL integration tests, no per-device session list, no claim-stub reprint.
