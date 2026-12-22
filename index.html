@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barangay Document Request — Barangay Service Portal</title>
+  <link rel="stylesheet" href="assets/portal.css" />
   <style>
     :root {
       --bg: #f5f7fa;
@@ -36,102 +37,240 @@
       -webkit-font-smoothing: antialiased;
     }
     .container { max-width: 760px; margin: 0 auto; padding: 20px 18px 64px; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-    .brand-tag { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b45309; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .brand-tag { font-size: calc(11.5px * var(--portal-ts, 1)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b45309; }
     .staff-link {
-      font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none;
-      padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+      font-size: calc(13.5px * var(--portal-ts, 1)); font-weight: 600; color: var(--muted); text-decoration: none;
+      padding: 10px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+      min-height: 44px; display: inline-flex; align-items: center;
     }
     .card {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow); margin-bottom: 18px;
     }
-    .hero h1 { margin: 6px 0 10px; font-size: clamp(28px, 6vw, 38px); line-height: 1.15; letter-spacing: -0.025em; font-weight: 750; }
-    .hero p { margin: 0 0 20px; color: var(--muted); font-size: 15.5px; }
+    .hero h1 { margin: 6px 0 10px; font-size: clamp(calc(28px * var(--portal-ts, 1)), 6vw, calc(38px * var(--portal-ts, 1))); line-height: 1.15; letter-spacing: -0.025em; font-weight: 750; }
+    .hero p { margin: 0 0 20px; color: var(--muted); font-size: calc(15.5px * var(--portal-ts, 1)); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; border: 0;
-      border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; padding: 13px 18px;
-      cursor: pointer; text-decoration: none;
+      border-radius: var(--radius-sm); font-size: calc(15px * var(--portal-ts, 1)); font-weight: 600; padding: 14px 18px;
+      min-height: 48px; cursor: pointer; text-decoration: none; line-height: 1.25; text-align: center;
     }
     .btn-primary { background: var(--accent); color: #ffffff; }
     .btn-primary:hover { background: var(--accent-hover); }
     .btn-secondary { background: var(--surface-subtle); color: var(--text); border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .status-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .status-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .card-label { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-    .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+    .card-label { font-size: calc(13px * var(--portal-ts, 1)); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
     .pill-open { background: var(--open-bg); color: var(--open-fg); }
     .pill-limited { background: var(--limited-bg); color: var(--limited-fg); }
     .pill-closed { background: var(--closed-bg); color: var(--closed-fg); }
     .pill-unavailable { background: #eef1f5; color: #475569; }
-    .refresh-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-    .status-note { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
-    .banner { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; display: none; }
+    .refresh-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 8px 14px; min-height: 40px; font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 600; cursor: pointer; }
+    .status-note { margin: 10px 0 0; color: var(--muted); font-size: calc(14.5px * var(--portal-ts, 1)); }
+    .banner { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: calc(14px * var(--portal-ts, 1)); font-weight: 500; display: none; }
     .banner-limited { display: block; background: var(--limited-bg); color: var(--limited-fg); }
     .banner-closed { display: block; background: var(--closed-bg); color: var(--closed-fg); }
     .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
     .step-item { background: var(--surface-subtle); border-radius: var(--radius-md); padding: 14px; }
-    .step-num { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
-    .step-title { font-size: 14.5px; font-weight: 700; margin-bottom: 4px; }
-    .step-desc { font-size: 13.5px; color: var(--muted); margin: 0; }
-    .section-heading { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.015em; }
-    .section-sub { margin: 0 0 20px; color: var(--muted); font-size: 14.5px; }
+    .step-num { font-size: calc(12px * var(--portal-ts, 1)); font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+    .step-title { font-size: calc(14.5px * var(--portal-ts, 1)); font-weight: 700; margin-bottom: 4px; }
+    .step-desc { font-size: calc(13.5px * var(--portal-ts, 1)); color: var(--muted); margin: 0; }
+    .section-heading { margin: 0 0 6px; font-size: calc(21px * var(--portal-ts, 1)); letter-spacing: -0.015em; }
+    .section-sub { margin: 0 0 18px; color: var(--muted); font-size: calc(14.5px * var(--portal-ts, 1)); }
     .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .card { padding: 20px; } }
-    .field { margin-bottom: 14px; }
-    label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
-    .hint { display: block; font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .card { padding: 18px; } }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: calc(14px * var(--portal-ts, 1)); font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .hint { display: block; font-size: calc(13px * var(--portal-ts, 1)); color: var(--muted); margin-top: 6px; font-weight: 400; }
     input[type="text"], input[type="date"], select, textarea {
-      width: 100%; border: 1px solid #d5dce7; border-radius: var(--radius-sm);
-      padding: 11px 13px; font-size: 15px; font-family: inherit; color: var(--text); background: #ffffff;
+      width: 100%; border: 1px solid #b8c2d1; border-radius: var(--radius-sm);
+      padding: 12px 13px; font-size: max(16px, calc(15px * var(--portal-ts, 1))); font-family: inherit; color: var(--text); background: #ffffff;
+      min-height: 48px;
     }
-    textarea { min-height: 84px; resize: vertical; }
-    .alert { border-radius: var(--radius-sm); padding: 13px 15px; margin-bottom: 16px; font-size: 14px; display: none; }
+    textarea { min-height: 96px; resize: vertical; }
+    input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+      border-color: #a61b1b; box-shadow: 0 0 0 2px rgba(166, 27, 27, 0.12);
+    }
+    .field-error { display: none; margin: 6px 0 0; color: #a61b1b; font-size: calc(13px * var(--portal-ts, 1)); font-weight: 700; }
+    .field-error.show { display: block; }
+    .alert { border-radius: var(--radius-sm); padding: 13px 15px; margin-bottom: 16px; font-size: calc(14px * var(--portal-ts, 1)); display: none; }
     .alert-error { display: block; background: var(--closed-bg); color: var(--closed-fg); font-weight: 600; }
     .alert-success { display: block; background: var(--open-bg); color: var(--open-fg); }
-    .ref-code { display: inline-block; margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 15px; background: rgba(255, 255, 255, 0.75); padding: 4px 10px; border-radius: 8px; }
-    .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
+    .ref-code { display: inline-block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: calc(18px * var(--portal-ts, 1)); background: rgba(255, 255, 255, 0.85); padding: 6px 12px; border-radius: 8px; overflow-wrap: anywhere; }
+    .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: calc(14.5px * var(--portal-ts, 1)); }
     .creators-card p:last-child { margin-bottom: 0; }
-  .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}  .qr-caption{font-size:12.5px;font-weight:600}
-  .capstone-notice{margin:0 0 16px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--limited-bg);color:var(--limited-fg);border:1px solid #f2d18b;font-size:14px;font-weight:600;text-align:center}
-  .privacy-banner{margin:0 0 16px;padding:11px 14px;border-radius:var(--radius-sm);background:#e7f6ec;color:#156936;border:1px solid #b7e0c4;font-size:14px;font-weight:600;text-align:center}
-  .privacy-banner a{color:#13294b;text-decoration:underline;font-weight:700}</style>
-<script src="assets/vendor/qrcode.min.js"></script></head>
-<body>
+    .qr-box { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .qr-box canvas, .qr-box img { background: #fff; padding: 8px; border-radius: 10px; border: 1px solid rgba(21, 105, 54, .2); }
+    .qr-caption { font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 600; }
+    .capstone-notice { margin: 0 0 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--limited-bg); color: var(--limited-fg); border: 1px solid #f2d18b; font-size: calc(14px * var(--portal-ts, 1)); font-weight: 600; text-align: center; }
+    .privacy-banner { margin: 0 0 16px; padding: 11px 14px; border-radius: var(--radius-sm); background: #e7f6ec; color: #156936; border: 1px solid #b7e0c4; font-size: calc(14px * var(--portal-ts, 1)); font-weight: 600; text-align: center; }
+    .privacy-banner a { color: #13294b; text-decoration: underline; font-weight: 700; }
+
+    /* Document helper */
+    .helper-card { border: 1px solid #d7e2f5; background: #f7faff; border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 18px; }
+    .helper-card summary { cursor: pointer; font-weight: 700; font-size: calc(15px * var(--portal-ts, 1)); color: var(--accent); min-height: 32px; }
+    .helper-list { display: grid; gap: 8px; margin-top: 12px; }
+    .helper-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+      padding: 11px 13px; min-height: 48px; border-radius: var(--radius-sm); border: 1px solid #c9d7ee;
+      background: #fff; color: var(--text); font: inherit; cursor: pointer;
+    }
+    .helper-btn:hover { border-color: var(--accent); background: #eef4ff; }
+    .helper-btn strong { font-size: calc(14.5px * var(--portal-ts, 1)); }
+    .helper-btn span { font-size: calc(13px * var(--portal-ts, 1)); color: var(--muted); }
+    .helper-note { margin: 12px 0 0; font-size: calc(13px * var(--portal-ts, 1)); color: var(--muted); }
+
+    /* Step form */
+    .form-progress { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; margin: 0 0 14px; }
+    .form-progress li { padding: 8px 8px; border-radius: 10px; background: var(--surface-subtle); color: var(--muted); font-size: calc(12px * var(--portal-ts, 1)); font-weight: 700; text-align: center; line-height: 1.25; border: 2px solid transparent; }
+    .form-progress li.active { background: #e8f0ff; color: var(--accent); border-color: var(--accent); }
+    .form-progress li.done { background: var(--open-bg); color: var(--open-fg); }
+    .step-counter { margin: 0 0 14px; font-weight: 700; font-size: calc(14px * var(--portal-ts, 1)); color: var(--accent); }
+    .form-step[hidden] { display: none; }
+    .form-step h3 { margin: 0 0 4px; font-size: calc(18px * var(--portal-ts, 1)); }
+    .form-step .step-help { margin: 0 0 16px; color: var(--muted); font-size: calc(13.5px * var(--portal-ts, 1)); }
+
+    .choice-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .choice-grid.doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .choice-card {
+      display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px;
+      border: 2px solid var(--border); border-radius: var(--radius-md); background: #fff;
+      cursor: pointer; min-height: 48px; font-weight: 400;
+    }
+    .choice-card:hover { border-color: #9fb3d1; }
+    .choice-card input[type="radio"] { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+    .choice-card:has(input:checked) { border-color: var(--accent); background: #eef4ff; }
+    .choice-card:focus-within { outline: 3px solid #b45309; outline-offset: 2px; }
+    .choice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .choice-title { font-weight: 700; font-size: calc(14.5px * var(--portal-ts, 1)); line-height: 1.3; }
+    .choice-desc { font-size: calc(12.5px * var(--portal-ts, 1)); color: var(--muted); line-height: 1.35; }
+    .choice-desc .lbl-fil { display: none; }
+    body[data-lang="bilingual"] .choice-desc .lbl-fil { display: block; margin-top: 2px; }
+    body[data-lang="bilingual"] .choice-desc .lbl-fil::before { content: ""; }
+    body[data-lang="fil"] .choice-desc .lbl-en { display: none; }
+    body[data-lang="fil"] .choice-desc .lbl-fil { display: block; }
+
+    .step-nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .step-nav .btn { flex: 1 1 140px; }
+    .review-box { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-subtle); padding: 14px; margin-bottom: 16px; }
+    .review-row { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: calc(14px * var(--portal-ts, 1)); }
+    .review-row:last-child { border-bottom: 0; }
+    .review-row dt { flex: 0 0 42%; color: var(--muted); font-weight: 600; margin: 0; }
+    .review-row dd { margin: 0; flex: 1; overflow-wrap: anywhere; }
+    .review-list { margin: 0; }
+    .consent-label { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; line-height: 1.45; }
+    .consent-label input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+    .warn-text { margin: 6px 0 0; color: #8a5300; background: var(--limited-bg); border: 1px solid #f2d18b; border-radius: 8px; padding: 8px 10px; font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 600; }
+
+    /* Saved details + success */
+    .saved-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: #eef4ff; border: 1px solid #c9d7ee; margin-bottom: 16px; font-size: calc(13.5px * var(--portal-ts, 1)); }
+    .saved-bar[hidden] { display: none; }
+    .saved-bar p { margin: 0; flex: 1 1 200px; }
+    .small-btn { min-height: 40px; padding: 8px 12px; font-size: calc(13px * var(--portal-ts, 1)); }
+    .success-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .success-actions .btn { flex: 1 1 150px; }
+    .ref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+    .next-steps { margin: 12px 0 0; padding-left: 22px; font-size: calc(13.5px * var(--portal-ts, 1)); }
+    .next-steps li { margin-bottom: 4px; }
+    .copy-btn { min-height: 40px; padding: 8px 12px; font-size: calc(13px * var(--portal-ts, 1)); }
+
+    /* Help card */
+    .help-card { border-left: 5px solid var(--accent); }
+    .help-card ul { margin: 10px 0 0; padding-left: 20px; font-size: calc(14px * var(--portal-ts, 1)); }
+    .help-card li { margin-bottom: 6px; }
+    .help-card a { color: var(--accent); font-weight: 700; }
+
+    /* Printable paper claim stub */
+    #claim-stub { display: none; }
+    .claim-stub-sheet { max-width: 680px; margin: 0 auto; padding: 24px; border: 2px solid #111; border-radius: 14px; background: #fff; color: #111; font-family: Arial, Helvetica, sans-serif; }
+    .claim-stub-sheet h1 { margin: 0 0 4px; font-size: 24px; text-align: center; }
+    .claim-stub-sheet .stub-sub { margin: 0 0 16px; text-align: center; font-size: 14px; font-weight: 700; color: #333; }
+    .claim-stub-sheet .stub-ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; font-weight: 800; text-align: center; padding: 12px; border: 2px dashed #111; border-radius: 10px; margin: 12px 0; overflow-wrap: anywhere; }
+    .claim-stub-sheet table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+    .claim-stub-sheet th, .claim-stub-sheet td { border: 1px solid #999; padding: 8px 10px; text-align: left; vertical-align: top; }
+    .claim-stub-sheet th { width: 38%; background: #f0f0f0; }
+    .claim-stub-sheet ol { margin: 10px 0 0; padding-left: 22px; font-size: 14px; line-height: 1.5; }
+    .claim-stub-sheet .stub-note { margin-top: 14px; font-size: 12px; color: #333; border-top: 1px solid #999; padding-top: 10px; }
+    .stub-qr { margin: 12px auto 0; display: flex; justify-content: center; }
+    .stub-qr canvas, .stub-qr img { width: 150px; height: 150px; }
+    @media print {
+      body.has-stub { background: #fff; }
+      body.has-stub > .container { display: none !important; }
+      body.has-stub #claim-stub { display: block !important; }
+      body.has-stub .claim-stub-sheet { border: 2px solid #111; box-shadow: none; }
+    }
+  </style>
+  <script src="assets/vendor/qrcode.min.js"></script>
+</head>
+<body data-lang="bilingual" data-text-size="0">
   <div class="container">
     <header class="topbar">
       <span class="brand-tag">Barangay Service</span>
       <a class="staff-link" href="staff/login.php">Staff Portal</a>
     </header>
 
-    <div class="capstone-notice">
-      <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
+    <div class="pref-bar" role="group" aria-label="Display options">
+      <div class="pref-group">
+        <span class="pref-label">Language</span>
+        <button type="button" class="pref-btn" data-lang-choice="bilingual">Bilingual</button>
+        <button type="button" class="pref-btn" data-lang-choice="en">English</button>
+        <button type="button" class="pref-btn" data-lang-choice="fil">Filipino</button>
+      </div>
+      <div class="pref-group">
+        <span class="pref-label">Text size</span>
+        <button type="button" class="pref-btn" data-ts-step="-1" aria-label="Decrease text size">A-</button>
+        <span data-ts-label>Normal / Karaniwan</span>
+        <button type="button" class="pref-btn" data-ts-step="1" aria-label="Increase text size">A+</button>
+      </div>
     </div>
 
-    <div class="privacy-banner">
-      <span>Privacy Notice: </span>
-      <a href="privacy.php" target="_blank" rel="noopener">Read how we handle your data under the Data Privacy Act of 2012 (RA 10173)</a>
+    <div class="capstone-notice bi-block">
+      <span class="lbl-en"><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.</span>
+      <span class="lbl-fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data.</span>
+    </div>
+
+    <div class="privacy-banner bi-block">
+      <span class="lbl-en">Privacy Notice: </span>
+      <span class="lbl-fil" lang="fil">Paunawa sa Privacy: </span>
+      <a href="privacy.php" target="_blank" rel="noopener">
+        <span class="lbl-en">Read how we handle your data under the Data Privacy Act of 2012 (RA 10173)</span>
+        <span class="lbl-fil" lang="fil">Basahin kung paano namin pinoprotektahan ang iyong data (RA 10173)</span>
+      </a>
     </div>
 
     <section class="card hero">
       <span class="card-label">Welcome</span>
-      <h1>Barangay Document Request</h1>
-      <p>Submit your document request online in a few quick steps and receive a reference number for barangay verification and processing.</p>
+      <h1>
+        <span class="lbl-en">Barangay Document Request</span>
+        <span class="lbl-fil" lang="fil">Paghingi ng Dokumento sa Barangay</span>
+      </h1>
+      <p class="bi-block">
+        <span class="lbl-en">Submit your document request online in a few quick steps and receive a reference number for barangay verification and processing.</span>
+        <span class="lbl-fil" lang="fil">Magsumite ng kahilingan online sa ilang simpleng hakbang at makakuha ng reference number para sa beripikasyon at proseso ng barangay.</span>
+      </p>
       <div class="actions">
-        <a class="btn btn-primary" href="#request-form">Start a Request</a>
-        <a class="btn btn-secondary" href="track.php">Track a Request</a>
-        <a class="btn btn-secondary" href="#from-creators">About This Portal</a>
+        <a class="btn btn-primary" href="#request-form">
+          <span class="lbl-en">Start a Request</span><span class="lbl-fil" lang="fil">Magsimula ng Kahilingan</span>
+        </a>
+        <a class="btn btn-secondary" href="track.php">
+          <span class="lbl-en">Track a Request</span><span class="lbl-fil" lang="fil">Subaybayan ang Kahilingan</span>
+        </a>
+        <a class="btn btn-secondary" href="#from-creators">
+          <span class="lbl-en">About This Portal</span><span class="lbl-fil" lang="fil">Tungkol sa Portal</span>
+        </a>
       </div>
     </section>
 
-    <section class="card" aria-label="Office Availability">
+    <section id="office-status" class="card" aria-label="Office Availability">
       <div class="status-header">
         <div class="status-title-group">
           <span class="card-label">Office Status</span>
           <span id="status-pill" class="pill pill-open">Open</span>
         </div>
-        <button type="button" id="refresh-status-btn" class="refresh-btn">Refresh</button>
+        <button type="button" id="refresh-status-btn" class="refresh-btn"><span class="lbl-en">Refresh</span><span class="lbl-fil" lang="fil">I-refresh</span></button>
       </div>
       <p id="status-note" class="status-note">Checking current barangay office availability...</p>
       <div id="status-banner" class="banner" role="status"></div>
@@ -142,111 +281,363 @@
       <div class="steps">
         <div class="step-item">
           <div class="step-num">STEP 01</div>
-          <div class="step-title">Enter Details</div>
-          <p class="step-desc">Provide your name, address, and reason for requesting the document.</p>
+          <div class="step-title"><span class="lbl-en">Enter Details</span><span class="lbl-fil" lang="fil">Ilagay ang Detalye</span></div>
+          <p class="step-desc bi-block">
+            <span class="lbl-en">Provide your name, address, and reason for requesting the document.</span>
+            <span class="lbl-fil" lang="fil">Ilagay ang pangalan, tirahan, at dahilan ng paghingi ng dokumento.</span>
+          </p>
         </div>
         <div class="step-item">
           <div class="step-num">STEP 02</div>
-          <div class="step-title">Get Reference No.</div>
-          <p class="step-desc">Receive an instant tracking code once your submission is recorded.</p>
+          <div class="step-title"><span class="lbl-en">Get Reference No.</span><span class="lbl-fil" lang="fil">Kunin ang Reference No.</span></div>
+          <p class="step-desc bi-block">
+            <span class="lbl-en">Receive an instant tracking code once your submission is recorded.</span>
+            <span class="lbl-fil" lang="fil">Makakuha agad ng tracking code kapag naitala na ang iyong kahilingan.</span>
+          </p>
         </div>
         <div class="step-item">
           <div class="step-num">STEP 03</div>
-          <div class="step-title">Barangay Review</div>
-          <p class="step-desc">Staff review and prepare your certificate according to office hours.</p>
+          <div class="step-title"><span class="lbl-en">Barangay Review</span><span class="lbl-fil" lang="fil">Pagsusuri ng Barangay</span></div>
+          <p class="step-desc bi-block">
+            <span class="lbl-en">Staff review and prepare your certificate according to office hours.</span>
+            <span class="lbl-fil" lang="fil">Susuriin at ihahanda ng staff ang iyong sertipiko ayon sa oras ng opisina.</span>
+          </p>
         </div>
       </div>
     </section>
 
     <section id="request-form" class="card" aria-labelledby="form-heading">
-      <h2 id="form-heading" class="section-heading">Request Form</h2>
-      <p class="section-sub">Fields marked with an asterisk (*) are required.</p>
+      <h2 id="form-heading" class="section-heading"><span class="lbl-en">Request Form</span><span class="lbl-fil" lang="fil">Form ng Kahilingan</span></h2>
+      <p class="section-sub bi-block">
+        <span class="lbl-en">Fields marked with an asterisk (*) are required.</span>
+        <span class="lbl-fil" lang="fil">Ang mga may asterisk (*) ay kailangang sagutan.</span>
+      </p>
+
+      <details class="helper-card">
+        <summary><span class="lbl-en">Not sure which document you need? Tap here.</span><span class="lbl-fil" lang="fil">Hindi sigurado kung aling dokumento? Pindutin dito.</span></summary>
+        <div class="helper-list">
+          <button type="button" class="helper-btn" data-pick-doc="indigency">
+            <strong><span class="lbl-en">For medical, burial, school, or legal help</span><span class="lbl-fil" lang="fil">Para sa tulong medikal, libing, paaralan, o legal</span></strong>
+            <span><span class="lbl-en">Certificate of Indigency</span><span class="lbl-fil" lang="fil">Katibayan ng Indigency</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="clearance">
+            <strong><span class="lbl-en">For work, ID, travel, or government transactions</span><span class="lbl-fil" lang="fil">Para sa trabaho, ID, biyahe, o transaksyon sa gobyerno</span></strong>
+            <span><span class="lbl-en">Barangay Clearance</span><span class="lbl-fil" lang="fil">Barangay Clearance</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="residency">
+            <strong><span class="lbl-en">Proof that you live in the barangay</span><span class="lbl-fil" lang="fil">Patunay na nakatira ka sa barangay</span></strong>
+            <span><span class="lbl-en">Certificate of Residency</span><span class="lbl-fil" lang="fil">Katibayan ng Paninirahan</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="business">
+            <strong><span class="lbl-en">For business permit or loan application</span><span class="lbl-fil" lang="fil">Para sa business permit o loan application</span></strong>
+            <span><span class="lbl-en">Business Clearance</span><span class="lbl-fil" lang="fil">Business Clearance</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="good_moral">
+            <strong><span class="lbl-en">For work, school, or travel requirements</span><span class="lbl-fil" lang="fil">Para sa trabaho, paaralan, o biyahe</span></strong>
+            <span><span class="lbl-en">Certificate of Good Moral Character</span><span class="lbl-fil" lang="fil">Katibayan ng Magandang Asal</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="jobseeker">
+            <strong><span class="lbl-en">First-time jobseeker (RA 11261)</span><span class="lbl-fil" lang="fil">Unang beses na naghahanap ng trabaho (RA 11261)</span></strong>
+            <span><span class="lbl-en">First-Time Jobseeker Certification</span><span class="lbl-fil" lang="fil">Sertipikasyon para sa Unang Beses na Jobseeker</span></span>
+          </button>
+          <button type="button" class="helper-btn" data-pick-doc="cedula">
+            <strong><span class="lbl-en">For Community Tax Certificate (Cedula)</span><span class="lbl-fil" lang="fil">Para sa Community Tax Certificate (Cedula)</span></strong>
+            <span><span class="lbl-en">Cedula Certification</span><span class="lbl-fil" lang="fil">Sertipikasyon para sa Cedula</span></span>
+          </button>
+        </div>
+        <p class="helper-note bi-block">
+          <span class="lbl-en">Still not sure? Ask barangay staff for help. They can also help you submit a paper request.</span>
+          <span class="lbl-fil" lang="fil">Hindi pa rin sigurado? Magtanong sa staff ng barangay. Matutulungan ka rin nilang magsumite ng papel na kahilingan.</span>
+        </p>
+      </details>
+
+      <div id="saved-details-bar" class="saved-bar" hidden>
+        <p class="bi-block">
+          <span class="lbl-en">You saved your details on this device. Reuse them for a faster request?</span>
+          <span class="lbl-fil" lang="fil">Naka-save ang iyong detalye sa device na ito. Gamitin muli para mas mabilis?</span>
+        </p>
+        <button type="button" id="reuse-details-btn" class="btn btn-secondary small-btn">
+          <span class="lbl-en">Reuse my details</span><span class="lbl-fil" lang="fil">Gamitin muli</span>
+        </button>
+        <button type="button" id="clear-details-btn" class="btn btn-secondary small-btn">
+          <span class="lbl-en">Clear saved details</span><span class="lbl-fil" lang="fil">Burahin ang naka-save</span>
+        </button>
+      </div>
+
       <div id="form-feedback" class="alert" role="alert"></div>
 
       <form id="indigency-form" action="api/submit-request.php" method="POST" novalidate>
-        <div class="field">
-          <label for="document_type">Document Type *</label>
-          <select id="document_type" name="document_type" required>
-            <option value="" selected disabled>Select a document</option>
-            <option value="indigency">Certificate of Indigency</option>
-            <option value="clearance">Barangay Clearance</option>
-            <option value="residency">Certificate of Residency</option>
-            <option value="business">Business Clearance</option>
-            <option value="good_moral">Certificate of Good Moral Character</option>
-            <option value="jobseeker">First-Time Jobseeker Certification</option>
-            <option value="cedula">Cedula (Certification)</option>
-          </select>
-        </div>
+        <ol class="form-progress" aria-label="Form steps">
+          <li data-progress="1"><span class="lbl-en">1. Document</span><span class="lbl-fil" lang="fil">1. Dokumento</span></li>
+          <li data-progress="2"><span class="lbl-en">2. Your details</span><span class="lbl-fil" lang="fil">2. Iyong detalye</span></li>
+          <li data-progress="3"><span class="lbl-en">3. Review</span><span class="lbl-fil" lang="fil">3. Suriin</span></li>
+        </ol>
+        <p class="step-counter" id="step-counter" aria-live="polite">Step 1 of 3</p>
 
-        <div class="form-grid">
+        <div class="form-step" data-step="1">
+          <h3><span class="lbl-en">What do you need?</span><span class="lbl-fil" lang="fil">Ano ang kailangan mo?</span></h3>
+          <p class="step-help bi-block">
+            <span class="lbl-en">Choose one document, then choose your purpose.</span>
+            <span class="lbl-fil" lang="fil">Pumili ng isang dokumento, pagkatapos ay piliin ang dahilan.</span>
+          </p>
+
           <div class="field">
-            <label for="first">First Name *</label>
-            <input type="text" id="first" name="first" maxlength="100" required autocomplete="given-name" />
+            <span id="doc-label" style="display:block; font-size:calc(14px * var(--portal-ts, 1)); font-weight:600; margin-bottom:6px;">
+              <span class="lbl-en">Document Type *</span><span class="lbl-fil" lang="fil">Uri ng Dokumento *</span>
+            </span>
+            <div class="choice-grid doc-grid" role="radiogroup" aria-labelledby="doc-label" aria-describedby="err-document_type">
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="indigency" required />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Certificate of Indigency</span><span class="lbl-fil" lang="fil">Katibayan ng Indigency</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For medical, burial, school, or legal help.</span><span class="lbl-fil" lang="fil">Para sa tulong medikal, libing, paaralan, o legal.</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="clearance" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Barangay Clearance</span><span class="lbl-fil" lang="fil">Barangay Clearance</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For work, ID, travel, or government transactions.</span><span class="lbl-fil" lang="fil">Para sa trabaho, ID, biyahe, o transaksyon sa gobyerno.</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="residency" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Certificate of Residency</span><span class="lbl-fil" lang="fil">Katibayan ng Paninirahan</span></span>
+                  <span class="choice-desc"><span class="lbl-en">Proof that you live in the barangay.</span><span class="lbl-fil" lang="fil">Patunay na nakatira ka sa barangay.</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="business" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Business Clearance</span><span class="lbl-fil" lang="fil">Business Clearance</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For business permit or loan application.</span><span class="lbl-fil" lang="fil">Para sa business permit o loan application.</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="good_moral" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Certificate of Good Moral Character</span><span class="lbl-fil" lang="fil">Katibayan ng Magandang Asal</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For work, school, or travel requirements.</span><span class="lbl-fil" lang="fil">Para sa trabaho, paaralan, o biyahe.</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="jobseeker" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">First-Time Jobseeker Certification</span><span class="lbl-fil" lang="fil">Sertipikasyon para sa Unang Beses na Jobseeker</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For first-time jobseekers (RA 11261).</span><span class="lbl-fil" lang="fil">Para sa unang beses na naghahanap ng trabaho (RA 11261).</span></span>
+                </span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="document_type" value="cedula" />
+                <span class="choice-body">
+                  <span class="choice-title"><span class="lbl-en">Cedula (Certification)</span><span class="lbl-fil" lang="fil">Cedula (Sertipikasyon)</span></span>
+                  <span class="choice-desc"><span class="lbl-en">For Community Tax Certificate (Cedula).</span><span class="lbl-fil" lang="fil">Para sa Community Tax Certificate (Cedula).</span></span>
+                </span>
+              </label>
+            </div>
+            <p class="field-error" id="err-document_type" data-error-for="document_type" role="alert"></p>
           </div>
+
           <div class="field">
-            <label for="middle">Middle Name (optional)</label>
-            <input type="text" id="middle" name="middle" maxlength="100" autocomplete="additional-name" placeholder="Leave blank if none" />
+            <label for="purpose"><span class="lbl-en">Purpose *</span><span class="lbl-fil" lang="fil">Dahilan *</span></label>
+            <select id="purpose" name="purpose" required aria-describedby="err-purpose">
+              <option value="" selected disabled>Select a document type first</option>
+            </select>
+            <p class="field-error" id="err-purpose" data-error-for="purpose" role="alert"></p>
           </div>
+
+          <div class="step-nav">
+            <button type="button" class="btn btn-primary" id="next-1">
+              <span class="lbl-en">Next: Your details &rarr;</span><span class="lbl-fil" lang="fil">Susunod: Iyong detalye &rarr;</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-step" data-step="2" hidden>
+          <h3><span class="lbl-en">Your details</span><span class="lbl-fil" lang="fil">Iyong detalye</span></h3>
+          <p class="step-help bi-block">
+            <span class="lbl-en">Write your information exactly as it should appear on the document.</span>
+            <span class="lbl-fil" lang="fil">Isulat ang impormasyon nang eksakto ayon sa dapat lumabas sa dokumento.</span>
+          </p>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="first"><span class="lbl-en">First Name *</span><span class="lbl-fil" lang="fil">Unang Pangalan *</span></label>
+              <input type="text" id="first" name="first" maxlength="100" required autocomplete="given-name" aria-describedby="err-first" />
+              <p class="field-error" id="err-first" data-error-for="first" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="middle"><span class="lbl-en">Middle Name (optional)</span><span class="lbl-fil" lang="fil">Gitnang Pangalan (opsyonal)</span></label>
+              <input type="text" id="middle" name="middle" maxlength="100" autocomplete="additional-name" placeholder="Leave blank if none / Iwan blangko kung wala" />
+            </div>
+            <div class="field">
+              <label for="last"><span class="lbl-en">Last Name *</span><span class="lbl-fil" lang="fil">Apelyido *</span></label>
+              <input type="text" id="last" name="last" maxlength="100" required autocomplete="family-name" aria-describedby="err-last" />
+              <p class="field-error" id="err-last" data-error-for="last" role="alert"></p>
+            </div>
+          </div>
+
           <div class="field">
-            <label for="last">Last Name *</label>
-            <input type="text" id="last" name="last" maxlength="100" required autocomplete="family-name" />
+            <span id="sex-label" style="display:block; font-size:calc(14px * var(--portal-ts, 1)); font-weight:600; margin-bottom:6px;">
+              <span class="lbl-en">Sex *</span><span class="lbl-fil" lang="fil">Kasarian *</span>
+            </span>
+            <div class="choice-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));" role="radiogroup" aria-labelledby="sex-label" aria-describedby="err-sex">
+              <label class="choice-card">
+                <input type="radio" name="sex" value="Male" required />
+                <span class="choice-body"><span class="choice-title"><span class="lbl-en">Male</span><span class="lbl-fil" lang="fil">Lalaki</span></span></span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="sex" value="Female" />
+                <span class="choice-body"><span class="choice-title"><span class="lbl-en">Female</span><span class="lbl-fil" lang="fil">Babae</span></span></span>
+              </label>
+            </div>
+            <p class="field-error" id="err-sex" data-error-for="sex" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="birthdate"><span class="lbl-en">Birthdate *</span><span class="lbl-fil" lang="fil">Kaarawan *</span></label>
+            <input type="date" id="birthdate" name="birthdate" required autocomplete="bday" aria-describedby="age-hint err-birthdate" />
+            <span class="hint" id="age-hint">You must be at least 18 years old.</span>
+            <p class="field-error" id="err-birthdate" data-error-for="birthdate" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="address"><span class="lbl-en">Purok / Street Address *</span><span class="lbl-fil" lang="fil">Purok / Address *</span></label>
+            <input type="text" id="address" name="address" maxlength="255" required autocomplete="street-address" aria-describedby="address-hint err-address" />
+            <span class="hint bi-block" id="address-hint">
+              <span class="lbl-en">Include purok, street name, or nearby landmark.</span>
+              <span class="lbl-fil" lang="fil">Isama ang purok, pangalan ng kalsada, o malapit na landmark.</span>
+            </span>
+            <p class="field-error" id="err-address" data-error-for="address" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="details" id="details-label">Additional Details (Optional)</label>
+            <textarea id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief context if needed..." aria-describedby="err-details"></textarea>
+            <p class="field-error" id="err-details" data-error-for="details" role="alert"></p>
+          </div>
+
+          <div class="step-nav">
+            <button type="button" class="btn btn-secondary" id="back-2">
+              <span class="lbl-en">&larr; Back</span><span class="lbl-fil" lang="fil">&larr; Bumalik</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="next-2">
+              <span class="lbl-en">Next: Review &rarr;</span><span class="lbl-fil" lang="fil">Susunod: Suriin &rarr;</span>
+            </button>
           </div>
         </div>
 
-        <div class="field">
-          <label for="sex">Sex *</label>
-          <select id="sex" name="sex" required>
-            <option value="" selected disabled>Select</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-          </select>
-        </div>
+        <div class="form-step" data-step="3" hidden>
+          <h3><span class="lbl-en">Review and submit</span><span class="lbl-fil" lang="fil">Suriin at isumite</span></h3>
+          <p class="step-help bi-block">
+            <span class="lbl-en">Check your details before submitting. You can go back to fix anything.</span>
+            <span class="lbl-fil" lang="fil">Tingnan muna ang iyong detalye bago isumite. Maaari kang bumalik para ayusin.</span>
+          </p>
 
-        <div class="field">
-          <label for="birthdate">Birthdate *</label>
-          <input type="date" id="birthdate" name="birthdate" required autocomplete="bday" />
-          <span class="hint" id="age-hint">You must be at least 18 years old.</span>
-        </div>
+          <dl class="review-box review-list" id="review-list" aria-live="polite"></dl>
 
-        <div class="field">
-          <label for="address">Purok / Street Address *</label>
-          <input type="text" id="address" name="address" maxlength="255" required autocomplete="street-address" />
-          <span class="hint">Include purok, street name, or nearby landmark.</span>
-        </div>
+          <div class="field">
+            <label class="consent-label" for="consent">
+              <input type="checkbox" id="consent" name="consent" value="1" required aria-describedby="err-consent" />
+              <span>
+                <span class="lbl-en">I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
+                <span class="lbl-fil" lang="fil">Nabasa ko ang <a href="privacy.php" target="_blank" rel="noopener">Paunawa sa Privacy</a> at pumapayag ako sa pagproseso ng aking personal na data.</span>
+              </span>
+            </label>
+            <p class="field-error" id="err-consent" data-error-for="consent" role="alert"></p>
+          </div>
 
-        <div class="field">
-          <label for="purpose">Purpose *</label>
-          <select id="purpose" name="purpose" required>
-            <option value="" selected disabled>Select a document type first</option>
-          </select>
-        </div>
+          <div class="field">
+            <label class="consent-label" for="remember_details">
+              <input type="checkbox" id="remember_details" name="remember_details" value="1" />
+              <span>
+                <span class="lbl-en">Reuse my previous details on this device</span>
+                <span class="lbl-fil" lang="fil">Gamitin muli ang aking detalye sa device na ito</span>
+              </span>
+            </label>
+            <p class="warn-text bi-block">
+              <span class="lbl-en">Do not turn this on on a shared phone, internet cafe, or public kiosk. Saved details stay only in this browser and can be cleared anytime.</span>
+              <span class="lbl-fil" lang="fil">Huwag itong i-on sa shared na telepono, internet cafe, o pampublikong kiosk. Ang naka-save na detalye ay nasa browser na ito lamang at mabubura anumang oras.</span>
+            </p>
+          </div>
 
-        <div class="field">
-          <label for="details" id="details-label">Additional Details (Optional)</label>
-          <textarea id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief context if needed..."></textarea>
+          <div class="step-nav">
+            <button type="button" class="btn btn-secondary" id="back-3">
+              <span class="lbl-en">&larr; Back</span><span class="lbl-fil" lang="fil">&larr; Bumalik</span>
+            </button>
+            <button type="submit" id="submit-btn" class="btn btn-primary">
+              <span class="lbl-en">Submit Request</span><span class="lbl-fil" lang="fil">Isumite ang Kahilingan</span>
+            </button>
+          </div>
         </div>
-
-        <div class="field">
-          <label style="display:flex; align-items:flex-start; gap:8px; font-weight:600;">
-            <input type="checkbox" id="consent" name="consent" value="1" required>
-            <span>I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
-          </label>
-        </div>
-
-        <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">Submit Request</button>
       </form>
+    </section>
+
+    <section class="card help-card" aria-label="Need help">
+      <span class="card-label">Need Help?</span>
+      <h2 class="section-heading" style="margin-top:6px;"><span class="lbl-en">We are here to help</span><span class="lbl-fil" lang="fil">Narito kami para tumulong</span></h2>
+      <ul>
+        <li class="bi-block">
+          <span class="lbl-en">Ask a family member or barangay staff to help you fill out this form.</span>
+          <span class="lbl-fil" lang="fil">Humingi ng tulong sa pamilya o staff ng barangay sa pagsagot ng form na ito.</span>
+        </li>
+        <li class="bi-block">
+          <span class="lbl-en">Check the <a href="#office-status">office availability</a> above before visiting or claiming your document.</span>
+          <span class="lbl-fil" lang="fil">Tingnan ang <a href="#office-status">estado ng opisina</a> sa itaas bago bumisita o kumuha ng dokumento.</span>
+        </li>
+        <li class="bi-block">
+          <span class="lbl-en">No smartphone or internet? Barangay staff can help with a paper request and a printed claim stub.</span>
+          <span class="lbl-fil" lang="fil">Walang smartphone o internet? Matutulungan ka ng staff ng barangay sa papel na kahilingan at naka-print na claim stub.</span>
+        </li>
+        <li class="bi-block">
+          <span class="lbl-en">When claiming, bring a valid ID and your claim stub or reference number.</span>
+          <span class="lbl-fil" lang="fil">Kapag kukunin ang dokumento, magdala ng valid ID at claim stub o reference number.</span>
+        </li>
+      </ul>
     </section>
 
     <section id="from-creators" class="card creators-card" aria-labelledby="creators-heading">
       <span class="card-label">From the Creators</span>
-      <h2 id="creators-heading" class="section-heading" style="margin-top: 6px;">Built for Everyday Access</h2>
-      <p>This portal was created to make requesting barangay documents clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
-      <p>We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</p>
+      <h2 id="creators-heading" class="section-heading" style="margin-top: 6px;"><span class="lbl-en">Built for Everyday Access</span><span class="lbl-fil" lang="fil">Ginawa para sa Araw-araw na Pangangailangan</span></h2>
+      <p class="bi-block">
+        <span class="lbl-en">This portal was created to make requesting barangay documents clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</span>
+        <span class="lbl-fil" lang="fil">Ginawa ang portal na ito para mas malinaw, mas mabilis, at mas madaling sundan ang paghingi ng dokumento sa barangay gamit ang telepono o computer—binabawasan ang kalituhan sa oras ng opisina at inaayos ang pagsubaybay para sa staff.</span>
+      </p>
+      <p class="bi-block">
+        <span class="lbl-en">We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</span>
+        <span class="lbl-fil" lang="fil">Dinisenyo namin ito nang simple at malinaw para makapagpokus ang mga residente sa kanilang kailangan nang walang dagdag na hakbang o gulo. Salamat sa paggamit ng serbisyo.</span>
+      </p>
     </section>
   </div>
 
+  <section id="claim-stub" aria-label="Printable claim stub">
+    <div class="claim-stub-sheet">
+      <h1>CLAIM STUB / KATIBAYAN NG KAHILINGAN</h1>
+      <p class="stub-sub">Barangay Service Portal — Student capstone project (demo only)</p>
+      <div class="stub-ref" id="stub-ref"></div>
+      <table>
+        <tr><th>Name / Pangalan</th><td id="stub-name"></td></tr>
+        <tr><th>Document / Dokumento</th><td id="stub-doc"></td></tr>
+        <tr><th>Date requested / Petsa</th><td id="stub-date"></td></tr>
+        <tr><th>Office status / Estado ng opisina</th><td id="stub-office"></td></tr>
+      </table>
+      <div class="stub-qr" id="stub-qr" aria-hidden="true"></div>
+      <p class="stub-sub" style="margin:4px 0 0; font-size:12px;">Scan to open Track Request (last name still needed) / I-scan para buksan ang Track Request (kailangan pa rin ang apelyido)</p>
+      <ol>
+        <li>Wait for staff review. / Hintayin ang pagsusuri ng staff.</li>
+        <li>Check your status at the Track Request page using this reference number and your last name. / Tingnan ang estado sa Track Request gamit ang reference number at apelyido.</li>
+        <li>Bring a valid ID and this claim stub when claiming your document. / Magdala ng valid ID at ang claim stub na ito kapag kukunin ang dokumento.</li>
+      </ol>
+      <p class="stub-note">Keep this paper. If you lose it, ask barangay staff for help. / Itago ang papel na ito. Kung mawala, humingi ng tulong sa staff ng barangay.</p>
+    </div>
+  </section>
+
+  <script src="assets/portal.js"></script>
   <script>
     (function () {
+      "use strict";
+
       const pillEl = document.getElementById("status-pill");
       const noteEl = document.getElementById("status-note");
       const bannerEl = document.getElementById("status-banner");
@@ -254,41 +645,146 @@
       const formEl = document.getElementById("indigency-form");
       const submitBtn = document.getElementById("submit-btn");
       const feedbackEl = document.getElementById("form-feedback");
+      const stepCounter = document.getElementById("step-counter");
+      const savedBar = document.getElementById("saved-details-bar");
+      const reuseBtn = document.getElementById("reuse-details-btn");
+      const clearDetailsBtn = document.getElementById("clear-details-btn");
+      const claimStub = document.getElementById("claim-stub");
 
+      const DETAILS_KEY = "bdrs_saved_details";
+      const PURPOSES = {
+        indigency: ["Medical assistance", "Burial assistance", "School / scholarship", "Legal assistance", "Other"],
+        clearance: ["Employment", "Government transaction", "ID application", "Travel", "Other"],
+        residency: ["Employment", "School / scholarship", "Government transaction", "ID application", "Other"],
+        business: ["Business permit", "Business permit renewal", "Loan application"],
+        good_moral: ["Employment", "School / scholarship", "Travel", "Other"],
+        jobseeker: ["Employment"],
+        cedula: ["Employment", "Government transaction", "Business permit", "Other"]
+      };
+      const PURPOSE_FIL = {
+        "Medical assistance": "Tulong medikal",
+        "Burial assistance": "Tulong sa libing",
+        "School / scholarship": "Paaralan / scholarship",
+        "Legal assistance": "Tulong legal",
+        "Other": "Iba pa",
+        "Employment": "Trabaho",
+        "Government transaction": "Transaksyon sa gobyerno",
+        "ID application": "Pag-apply ng ID",
+        "Travel": "Biyahe",
+        "Business permit": "Business permit",
+        "Business permit renewal": "Pag-renew ng business permit",
+        "Loan application": "Pag-apply ng loan"
+      };
+      const DOC_FIL = {
+        indigency: "Katibayan ng Indigency",
+        clearance: "Barangay Clearance",
+        residency: "Katibayan ng Paninirahan",
+        business: "Business Clearance",
+        good_moral: "Katibayan ng Magandang Asal",
+        jobseeker: "Sertipikasyon para sa Unang Beses na Jobseeker",
+        cedula: "Cedula (Sertipikasyon)"
+      };
+      const DOC_EN = {
+        indigency: "Certificate of Indigency",
+        clearance: "Barangay Clearance",
+        residency: "Certificate of Residency",
+        business: "Business Clearance",
+        good_moral: "Certificate of Good Moral Character",
+        jobseeker: "First-Time Jobseeker Certification",
+        cedula: "Cedula (Certification)"
+      };
+      const MIN_AGE = { indigency: 18, clearance: 18, residency: 18, business: 18, good_moral: 18, jobseeker: 18, cedula: 18 };
+
+      const typeRadios = Array.from(formEl.querySelectorAll('input[name="document_type"]'));
+      const sexRadios = Array.from(formEl.querySelectorAll('input[name="sex"]'));
+      const purposeEl = document.getElementById("purpose");
+      const detailsEl = document.getElementById("details");
+      const detailsLabel = document.getElementById("details-label");
+      const bdEl = document.getElementById("birthdate");
+      const ageHint = document.getElementById("age-hint");
+      const firstEl = document.getElementById("first");
+      const middleEl = document.getElementById("middle");
+      const lastEl = document.getElementById("last");
+      const addressEl = document.getElementById("address");
+      const consentEl = document.getElementById("consent");
+      const rememberDetailsEl = document.getElementById("remember_details");
+      const reviewList = document.getElementById("review-list");
+
+      let currentStep = 1;
+      let lastOffice = null;
+      let lastSuccess = null;
+
+      function lang() {
+        return (window.PortalUI && PortalUI.getLang()) || "bilingual";
+      }
+      function tr(en, fil) {
+        const l = lang();
+        if (l === "en") { return en; }
+        if (l === "fil") { return fil; }
+        return en + " / " + fil;
+      }
+      function docLabel(value) {
+        const l = lang();
+        if (l === "en") { return DOC_EN[value] || value; }
+        if (l === "fil") { return DOC_FIL[value] || value; }
+        return (DOC_EN[value] || value) + " / " + (DOC_FIL[value] || value);
+      }
+      function purposeLabel(value) {
+        const l = lang();
+        const fil = PURPOSE_FIL[value] || value;
+        if (l === "en") { return value; }
+        if (l === "fil") { return fil; }
+        return value + " / " + fil;
+      }
+      function selectedType() {
+        const checked = typeRadios.find(r => r.checked);
+        return checked ? checked.value : "";
+      }
+      function selectedSex() {
+        const checked = sexRadios.find(r => r.checked);
+        return checked ? checked.value : "";
+      }
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[<>&"']/g, ch => ({
+          "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+      }
+
+      // ---- Office status ----
       function applyStatusUI(state, noteText) {
+        lastOffice = { state: state, note: noteText };
         const normalized = String(state || "").toLowerCase();
         pillEl.className = "pill";
         bannerEl.className = "banner";
         bannerEl.textContent = "";
         if (normalized === "closed") {
           pillEl.classList.add("pill-closed");
-          pillEl.textContent = "Closed";
-          noteEl.textContent = noteText || "The barangay office is currently closed for new requests.";
+          pillEl.textContent = tr("Closed", "Sarado");
+          noteEl.textContent = noteText || tr("The barangay office is currently closed for new requests.", "Kasalukuyang sarado ang opisina ng barangay para sa mga bagong kahilingan.");
           bannerEl.classList.add("banner-closed");
-          bannerEl.textContent = "Office is currently closed. Submissions may be reviewed on the next operating day.";
+          bannerEl.textContent = tr("Office is currently closed. Submissions may be reviewed on the next operating day.", "Sarado ang opisina ngayon. Susuriin ang mga isinumite sa susunod na araw ng operasyon.");
         } else if (normalized === "limited") {
           pillEl.classList.add("pill-limited");
-          pillEl.textContent = "Limited";
-          noteEl.textContent = noteText || "The office is operating with limited capacity.";
+          pillEl.textContent = tr("Limited", "Limitado");
+          noteEl.textContent = noteText || tr("The office is operating with limited capacity.", "Limitado ang operasyon ng opisina ngayon.");
           bannerEl.classList.add("banner-limited");
-          bannerEl.textContent = "Limited processing capacity today. Your request can still be submitted.";
+          bannerEl.textContent = tr("Limited processing capacity today. Your request can still be submitted.", "Limitado ang pagproseso ngayon. Maaari ka pa ring magsumite ng kahilingan.");
         } else if (normalized === "open") {
           pillEl.classList.add("pill-open");
-          pillEl.textContent = "Open";
-          noteEl.textContent = noteText || "The office is currently accepting document requests.";
+          pillEl.textContent = tr("Open", "Bukas");
+          noteEl.textContent = noteText || tr("The office is currently accepting document requests.", "Kasalukuyang tumatanggap ng mga kahilingan ang opisina.");
         } else {
           applyStatusUnavailable();
         }
       }
-
       function applyStatusUnavailable() {
+        lastOffice = { state: "unavailable", note: "" };
         pillEl.className = "pill pill-unavailable";
-        pillEl.textContent = "Unavailable";
-        noteEl.textContent = "We could not verify the office status right now. Please call the barangay office before visiting.";
+        pillEl.textContent = tr("Unavailable", "Hindi available");
+        noteEl.textContent = tr("We could not verify the office status right now. Please check again later or visit the barangay office.", "Hindi namin ma-verify ang estado ng opisina ngayon. Pakitingnan muli mamaya o bumisita sa opisina ng barangay.");
         bannerEl.className = "banner";
         bannerEl.textContent = "";
       }
-
       async function loadOfficeStatus() {
         refreshBtn.disabled = true;
         try {
@@ -306,155 +802,596 @@
         }
       }
 
-      const typeEl = document.getElementById("document_type");
-      const purposeEl = document.getElementById("purpose");
-      const detailsEl = document.getElementById("details");
-      const detailsLabel = document.getElementById("details-label");
-      // keep this list the same as the one in api/submit-request.php
-      const PURPOSES = {
-        indigency: ["Medical assistance", "Burial assistance", "School / scholarship", "Legal assistance", "Other"],
-        clearance: ["Employment", "Government transaction", "ID application", "Travel", "Other"],
-        residency: ["Employment", "School / scholarship", "Government transaction", "ID application", "Other"],
-        business: ["Business permit", "Business permit renewal", "Loan application"],
-        good_moral: ["Employment", "School / scholarship", "Travel", "Other"],
-        jobseeker: ["Employment"],
-        cedula: ["Employment", "Government transaction", "Business permit", "Other"]
-      };
-      const MIN_AGE = { indigency: 18, clearance: 18, residency: 18, business: 18, good_moral: 18, jobseeker: 18, cedula: 18 };
-      const bdEl = document.getElementById("birthdate");
-      const ageHint = document.getElementById("age-hint");
-      (function () { const t = new Date(); bdEl.max = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); })();
+      // ---- Age + purpose + details ----
+      (function () {
+        const t = new Date();
+        bdEl.max = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+      })();
       function ageOf(v) {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
-        if (!m) return null;
+        if (!m) { return null; }
         const t = new Date();
         let a = t.getFullYear() - +m[1];
-        if (t.getMonth() + 1 < +m[2] || (t.getMonth() + 1 === +m[2] && t.getDate() < +m[3])) a--;
+        if (t.getMonth() + 1 < +m[2] || (t.getMonth() + 1 === +m[2] && t.getDate() < +m[3])) { a--; }
         return a;
       }
-      function updateType() {
-        ageHint.textContent = "You must be at least " + (MIN_AGE[typeEl.value] || 18) + " years old.";
-        const list = PURPOSES[typeEl.value] || [];
+      function updateAgeHint() {
+        const minAge = MIN_AGE[selectedType()] || 18;
+        const age = ageOf(bdEl.value);
+        if (!bdEl.value) {
+          ageHint.textContent = tr("You must be at least " + minAge + " years old.", "Dapat hindi bababa sa " + minAge + " taong gulang ka.");
+        } else if (age === null || age < 0 || age > 120) {
+          ageHint.textContent = tr("Please enter a valid birthdate.", "Pakilagay ang tamang kaarawan.");
+        } else if (age < minAge) {
+          ageHint.textContent = tr("Age " + age + " — must be at least " + minAge + " years old.", "Edad " + age + " — dapat hindi bababa sa " + minAge + " taong gulang.");
+        } else {
+          ageHint.textContent = tr("Age " + age + " — eligible.", "Edad " + age + " — karapat-dapat.");
+        }
+      }
+      function renderPurposes(keepValue) {
+        const list = PURPOSES[selectedType()] || [];
+        const previous = keepValue !== undefined ? keepValue : purposeEl.value;
         purposeEl.innerHTML = "";
         const ph = document.createElement("option");
-        ph.value = ""; ph.disabled = true; ph.selected = true;
-        ph.textContent = list.length ? "Select a purpose" : "Select a document type first";
+        ph.value = "";
+        ph.disabled = true;
+        ph.selected = true;
+        ph.textContent = list.length ? tr("Select a purpose", "Pumili ng dahilan") : tr("Select a document type first", "Pumili muna ng uri ng dokumento");
         purposeEl.appendChild(ph);
         list.forEach(p => {
           const o = document.createElement("option");
-          o.value = p; o.textContent = p;
+          o.value = p;
+          o.textContent = purposeLabel(p);
           purposeEl.appendChild(o);
         });
-        if (list.length === 1) purposeEl.value = list[0];
+        if (previous && list.indexOf(previous) !== -1) {
+          purposeEl.value = previous;
+        } else if (list.length === 1) {
+          purposeEl.value = list[0];
+        }
         updateDetailsRequirement();
       }
       function updateDetailsRequirement() {
-        const biz = typeEl.value === "business";
+        const biz = selectedType() === "business";
         const other = purposeEl.value === "Other";
-        detailsLabel.textContent = biz
-          ? "Business Name and Type *"
-          : (other ? "Describe the Purpose *" : "Additional Details (Optional)");
-        detailsEl.required = biz || other;
-        detailsEl.placeholder = biz
-          ? "Example: Maria's Sari-Sari Store (retail)"
-          : (other ? "Briefly describe the purpose..." : "Hospital, school, or brief context if needed...");
+        if (biz) {
+          detailsLabel.textContent = tr("Business Name and Type *", "Pangalan at Uri ng Negosyo *");
+          detailsEl.required = true;
+          detailsEl.placeholder = tr("Example: Maria's Sari-Sari Store (retail)", "Halimbawa: Tindahan ni Maria (retail)");
+        } else if (other) {
+          detailsLabel.textContent = tr("Describe the Purpose *", "Ilarawan ang Dahilan *");
+          detailsEl.required = true;
+          detailsEl.placeholder = tr("Briefly describe the purpose...", "Maikling ilarawan ang dahilan...");
+        } else {
+          detailsLabel.textContent = tr("Additional Details (Optional)", "Karagdagang Detalye (Opsyonal)");
+          detailsEl.required = false;
+          detailsEl.placeholder = tr("Hospital, school, or brief context if needed...", "Ospital, paaralan, o maikling detalye kung kailangan...");
+        }
       }
-      typeEl.addEventListener("change", updateType);
-      purposeEl.addEventListener("change", updateDetailsRequirement);
-      updateType();
+      function updateType() {
+        updateAgeHint();
+        renderPurposes();
+        renderReview();
+      }
 
-      // error-notify: scroll to any error message and vibrate (Android Chrome)
-      new MutationObserver(() => {
-        if (!feedbackEl.classList.contains("alert-error")) return;
-        feedbackEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (_e) {}
-      }).observe(feedbackEl, { attributes: true, attributeFilter: ["class"] });
+      // ---- Steps + errors ----
+      function showStep(step) {
+        currentStep = step;
+        formEl.querySelectorAll(".form-step").forEach(el => {
+          el.hidden = Number(el.getAttribute("data-step")) !== step;
+        });
+        document.querySelectorAll(".form-progress li").forEach(li => {
+          const n = Number(li.getAttribute("data-progress"));
+          li.classList.toggle("active", n === step);
+          li.classList.toggle("done", n < step);
+          if (n === step) { li.setAttribute("aria-current", "step"); } else { li.removeAttribute("aria-current"); }
+        });
+        stepCounter.textContent = tr("Step " + step + " of 3", "Hakbang " + step + " ng 3");
+        if (step === 3) { renderReview(); }
+      }
+      function clearErrors() {
+        formEl.querySelectorAll(".field-error").forEach(el => {
+          el.textContent = "";
+          el.classList.remove("show");
+        });
+        formEl.querySelectorAll("[aria-invalid]").forEach(el => el.removeAttribute("aria-invalid"));
+      }
+      function showFieldError(field, message) {
+        const errEl = formEl.querySelector('[data-error-for="' + field + '"]');
+        if (errEl) {
+          errEl.textContent = message;
+          errEl.classList.add("show");
+        }
+        formEl.querySelectorAll('[name="' + field + '"]').forEach(input => input.setAttribute("aria-invalid", "true"));
+      }
+      function showSummaryError() {
+        feedbackEl.className = "alert alert-error";
+        feedbackEl.textContent = tr("Please fix the highlighted fields below.", "Pakisistema ang mga naka-highlight na field sa ibaba.");
+      }
+      function clearSummaryError() {
+        if (feedbackEl.classList.contains("alert-error")) {
+          feedbackEl.className = "alert";
+          feedbackEl.textContent = "";
+        }
+      }
+      function fieldMessage(field) {
+        const type = selectedType();
+        const minAge = MIN_AGE[type] || 18;
+        switch (field) {
+          case "document_type": return tr("Please select a document type.", "Pumili ng uri ng dokumento.");
+          case "purpose": return tr("Please select a purpose.", "Pumili ng dahilan.");
+          case "first": return tr("Please enter your first name.", "Pakilagay ang unang pangalan.");
+          case "last": return tr("Please enter your last name.", "Pakilagay ang apelyido.");
+          case "sex": return tr("Please select your sex.", "Pumili ng kasarian.");
+          case "address": return tr("Please enter your purok / street address.", "Pakilagay ang purok / address.");
+          case "birthdate": {
+            const age = ageOf(bdEl.value);
+            if (!bdEl.value || age === null || age < 0 || age > 120) {
+              return tr("Please enter a valid birthdate.", "Pakilagay ang tamang kaarawan.");
+            }
+            return tr("You must be at least " + minAge + " years old to request this document.", "Dapat hindi bababa sa " + minAge + " taong gulang para humiling ng dokumentong ito.");
+          }
+          case "details": {
+            if (type === "business") { return tr("Please enter your business name and type.", "Pakilagay ang pangalan at uri ng negosyo."); }
+            return tr("Please describe the purpose when you select Other.", "Ilarawan ang dahilan kapag pinili ang Iba pa.");
+          }
+          case "consent": return tr("Please tick the consent box before submitting.", "Pakisuri ang kahon ng pahintulot bago isumite.");
+          default: return tr("Please check this field.", "Pakitingnan ang field na ito.");
+        }
+      }
+      function validateStep(step) {
+        const errors = [];
+        function fail(field) {
+          if (!errors.some(e => e.field === field)) { errors.push({ field: field }); }
+        }
+        if (step === 1) {
+          if (!selectedType()) { fail("document_type"); }
+          if (!purposeEl.value) { fail("purpose"); }
+        } else if (step === 2) {
+          if (!firstEl.value.trim()) { fail("first"); }
+          if (!lastEl.value.trim()) { fail("last"); }
+          if (!selectedSex()) { fail("sex"); }
+          const age = ageOf(bdEl.value);
+          const minAge = MIN_AGE[selectedType()] || 18;
+          if (!bdEl.value || age === null || age < 0 || age > 120 || age < minAge) { fail("birthdate"); }
+          if (!addressEl.value.trim()) { fail("address"); }
+          const details = detailsEl.value.trim();
+          if (selectedType() === "business" && !details) { fail("details"); }
+          if (purposeEl.value === "Other" && !details) { fail("details"); }
+        } else if (step === 3) {
+          if (!consentEl.checked) { fail("consent"); }
+        }
+        errors.forEach(e => showFieldError(e.field, fieldMessage(e.field)));
+        return errors.length ? errors[0].field : null;
+      }
+      function stepForField(field) {
+        if (field === "document_type" || field === "purpose") { return 1; }
+        if (field === "consent") { return 3; }
+        return 2;
+      }
+      function focusField(field) {
+        const el = formEl.querySelector('[name="' + field + '"]');
+        if (!el) { return; }
+        try { el.focus({ preventScroll: true }); } catch (_e) { el.focus(); }
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      function validateAllAndGo() {
+        clearErrors();
+        const badFields = [];
+        [1, 2, 3].forEach(step => {
+          const errs = [];
+          // Validate without clearing previously shown errors from other steps.
+          const before = formEl.querySelectorAll(".field-error.show").length;
+          const bad = validateStep(step);
+          if (bad) {
+            const stepErrs = Array.from(formEl.querySelectorAll(".field-error.show")).slice(before).map(el => el.getAttribute("data-error-for"));
+            errs.push(bad);
+            stepErrs.forEach(f => { if (badFields.indexOf(f) === -1) { badFields.push(f); } });
+            if (badFields.indexOf(bad) === -1) { badFields.push(bad); }
+          }
+        });
+        if (!badFields.length) { return null; }
+        const firstBad = badFields[0];
+        const targetStep = stepForField(firstBad);
+        if (currentStep !== targetStep) { showStep(targetStep); }
+        showSummaryError();
+        focusField(firstBad);
+        return firstBad;
+      }
 
+      // ---- Review summary ----
+      function renderReview() {
+        if (!reviewList) { return; }
+        const rows = [];
+        const name = [firstEl.value.trim(), middleEl.value.trim(), lastEl.value.trim()].filter(Boolean).join(" ");
+        rows.push([tr("Document", "Dokumento"), selectedType() ? docLabel(selectedType()) : tr("Not selected", "Wala pang napili")]);
+        rows.push([tr("Purpose", "Dahilan"), purposeEl.value ? purposeLabel(purposeEl.value) : tr("Not selected", "Wala pang napili")]);
+        rows.push([tr("Name", "Pangalan"), name || tr("Not entered", "Wala pa")]);
+        rows.push([tr("Sex", "Kasarian"), selectedSex() ? tr(selectedSex(), selectedSex() === "Male" ? "Lalaki" : "Babae") : tr("Not selected", "Wala pang napili")]);
+        const age = ageOf(bdEl.value);
+        rows.push([tr("Birthdate", "Kaarawan"), bdEl.value ? (bdEl.value + (age !== null ? " (" + tr("Age " + age, "Edad " + age) + ")" : "")) : tr("Not entered", "Wala pa")]);
+        rows.push([tr("Address", "Tirahan"), addressEl.value.trim() || tr("Not entered", "Wala pa")]);
+        if (detailsEl.value.trim()) {
+          rows.push([tr("Additional details", "Karagdagang detalye"), detailsEl.value.trim()]);
+        }
+        reviewList.innerHTML = "";
+        rows.forEach(row => {
+          const div = document.createElement("div");
+          div.className = "review-row";
+          const dt = document.createElement("dt");
+          dt.textContent = row[0];
+          const dd = document.createElement("dd");
+          dd.textContent = row[1];
+          div.appendChild(dt);
+          div.appendChild(dd);
+          reviewList.appendChild(div);
+        });
+      }
+
+      // ---- Saved details (opt-in) ----
+      function readSavedDetails() {
+        try {
+          const raw = window.PortalUI ? PortalUI.storage.get(DETAILS_KEY) : null;
+          if (!raw) { return null; }
+          const data = JSON.parse(raw);
+          if (!data || typeof data !== "object") { return null; }
+          return data;
+        } catch (_e) { return null; }
+      }
+      function refreshSavedBar() {
+        const saved = readSavedDetails();
+        savedBar.hidden = !saved;
+      }
+      function applySavedDetails() {
+        const saved = readSavedDetails();
+        if (!saved) { return; }
+        if (typeof saved.first === "string") { firstEl.value = saved.first; }
+        if (typeof saved.middle === "string") { middleEl.value = saved.middle; }
+        if (typeof saved.last === "string") { lastEl.value = saved.last; }
+        if (typeof saved.birthdate === "string") { bdEl.value = saved.birthdate; }
+        if (typeof saved.address === "string") { addressEl.value = saved.address; }
+        if (saved.sex === "Male" || saved.sex === "Female") {
+          const sexRadio = sexRadios.find(r => r.value === saved.sex);
+          if (sexRadio) { sexRadio.checked = true; }
+        }
+        if (typeof saved.document_type === "string") {
+          const typeRadio = typeRadios.find(r => r.value === saved.document_type);
+          if (typeRadio) {
+            typeRadio.checked = true;
+            renderPurposes(typeof saved.purpose === "string" ? saved.purpose : undefined);
+          }
+        }
+        updateAgeHint();
+        updateDetailsRequirement();
+        renderReview();
+        showStep(2);
+        firstEl.focus();
+      }
+
+      // ---- Success + claim stub ----
+      function renderSuccess(data) {
+        lastSuccess = data;
+        feedbackEl.className = "alert alert-success";
+        feedbackEl.innerHTML = "";
+        const title = document.createElement("strong");
+        title.textContent = tr("Request submitted successfully!", "Matagumpay na naisumite ang kahilingan!");
+        feedbackEl.appendChild(title);
+
+        const ref = String(data.request_number || "").replace(/[<>&"]/g, "");
+        if (ref) {
+          const refRow = document.createElement("div");
+          refRow.className = "ref-row";
+          const label = document.createElement("span");
+          label.style.fontWeight = "700";
+          label.textContent = tr("Reference #:", "Reference #:");
+          const code = document.createElement("strong");
+          code.className = "ref-code";
+          code.id = "success-ref";
+          code.textContent = ref;
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "btn btn-secondary copy-btn";
+          copyBtn.textContent = tr("Copy", "Kopyahin");
+          copyBtn.addEventListener("click", async function () {
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(ref);
+              } else {
+                const ta = document.createElement("textarea");
+                ta.value = ref;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                ta.remove();
+              }
+              copyBtn.textContent = tr("Copied!", "Nakopya!");
+              setTimeout(() => { copyBtn.textContent = tr("Copy", "Kopyahin"); }, 2000);
+            } catch (_e) {
+              copyBtn.textContent = tr("Select and copy the number above", "Piliin at kopyahin ang numero sa itaas");
+            }
+          });
+          refRow.appendChild(label);
+          refRow.appendChild(code);
+          refRow.appendChild(copyBtn);
+          feedbackEl.appendChild(refRow);
+        }
+
+        const note = document.createElement("p");
+        note.style.cssText = "margin:10px 0 0; font-weight:600;";
+        note.textContent = tr("Save your reference number. Take a screenshot, write it down, or print the claim stub.", "Itago ang reference number. Kunan ng screenshot, isulat, o i-print ang claim stub.");
+        feedbackEl.appendChild(note);
+
+        const actions = document.createElement("div");
+        actions.className = "success-actions";
+        const printBtn = document.createElement("button");
+        printBtn.type = "button";
+        printBtn.className = "btn btn-primary";
+        printBtn.textContent = tr("Print / Save claim stub", "I-print / I-save ang claim stub");
+        printBtn.addEventListener("click", function () {
+          document.body.classList.add("has-stub");
+          window.print();
+        });
+        actions.appendChild(printBtn);
+        if (ref) {
+          const trackLink = document.createElement("a");
+          trackLink.className = "btn btn-secondary";
+          trackLink.href = "track.php?ref=" + encodeURIComponent(ref);
+          trackLink.textContent = tr("Track this request", "Subaybayan ito");
+          actions.appendChild(trackLink);
+        }
+        feedbackEl.appendChild(actions);
+
+        const trackUrl = ref
+          ? new URL("track.php?ref=" + encodeURIComponent(ref), window.location.href).href
+          : "";
+        if (trackUrl && typeof window.QRCode === "function") {
+          const qrBox = document.createElement("div");
+          qrBox.className = "qr-box";
+          feedbackEl.appendChild(qrBox);
+          new window.QRCode(qrBox, { text: trackUrl, width: 156, height: 156 });
+          const cap = document.createElement("span");
+          cap.className = "qr-caption";
+          cap.textContent = tr("Scan to open Track Request (last name still needed)", "I-scan para buksan ang Track Request (kailangan pa rin ang apelyido)");
+          qrBox.appendChild(cap);
+        }
+
+        const steps = document.createElement("ol");
+        steps.className = "next-steps";
+        [
+          [tr("Wait for staff review.", "Hintayin ang pagsusuri ng staff.")],
+          [tr("Check the status anytime on the Track Request page.", "Tingnan ang estado anumang oras sa Track Request page.")],
+          [tr("Bring a valid ID and your reference number or claim stub when claiming.", "Magdala ng valid ID at reference number o claim stub kapag kukunin ang dokumento.")]
+        ].forEach(line => {
+          const li = document.createElement("li");
+          li.textContent = line[0];
+          steps.appendChild(li);
+        });
+        feedbackEl.appendChild(steps);
+
+        // Fill the printable paper claim stub.
+        const stubRef = document.getElementById("stub-ref");
+        const stubName = document.getElementById("stub-name");
+        const stubDoc = document.getElementById("stub-doc");
+        const stubDate = document.getElementById("stub-date");
+        const stubOffice = document.getElementById("stub-office");
+        const stubQr = document.getElementById("stub-qr");
+        if (stubRef) { stubRef.textContent = ref; }
+        if (stubName) { stubName.textContent = data.resident_name || ""; }
+        if (stubDoc) { stubDoc.textContent = data.document_label || ""; }
+        if (stubDate) { stubDate.textContent = data.submitted_date || ""; }
+        if (stubOffice) {
+          const state = lastOffice && lastOffice.state ? lastOffice.state : "unknown";
+          let statusText = state === "open" ? "Open / Bukas" : (state === "limited" ? "Limited / Limitado" : (state === "closed" ? "Closed / Sarado" : "Check website / Tingnan ang website"));
+          if (lastOffice && lastOffice.note) { statusText += " — " + lastOffice.note; }
+          stubOffice.textContent = statusText;
+        }
+        if (stubQr) {
+          stubQr.innerHTML = "";
+          if (trackUrl && typeof window.QRCode === "function") {
+            new window.QRCode(stubQr, { text: trackUrl, width: 150, height: 150 });
+          }
+        }
+        if (claimStub) { claimStub.removeAttribute("hidden"); }
+        document.body.classList.add("has-stub");
+      }
+
+      // ---- Events ----
       refreshBtn.addEventListener("click", loadOfficeStatus);
       loadOfficeStatus();
 
+      typeRadios.forEach(r => r.addEventListener("change", function () {
+        clearFieldError("document_type");
+        updateType();
+      }));
+      sexRadios.forEach(r => r.addEventListener("change", function () {
+        clearFieldError("sex");
+        renderReview();
+      }));
+      purposeEl.addEventListener("change", function () {
+        clearFieldError("purpose");
+        updateDetailsRequirement();
+        renderReview();
+      });
+      detailsEl.addEventListener("input", function () {
+        clearFieldError("details");
+        renderReview();
+      });
+      [firstEl, middleEl, lastEl, addressEl].forEach(el => el.addEventListener("input", function () {
+        clearFieldError(el.name);
+        renderReview();
+      }));
+      bdEl.addEventListener("input", function () {
+        clearFieldError("birthdate");
+        updateAgeHint();
+        renderReview();
+      });
+      bdEl.addEventListener("change", function () {
+        clearFieldError("birthdate");
+        updateAgeHint();
+        renderReview();
+      });
+      consentEl.addEventListener("change", function () { clearFieldError("consent"); });
+      function clearFieldError(field) {
+        const errEl = formEl.querySelector('[data-error-for="' + field + '"]');
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.classList.remove("show");
+        }
+        formEl.querySelectorAll('[name="' + field + '"]').forEach(input => input.removeAttribute("aria-invalid"));
+      }
+
+      document.querySelectorAll("[data-pick-doc]").forEach(btn => {
+        btn.addEventListener("click", function () {
+          const value = btn.getAttribute("data-pick-doc");
+          const radio = typeRadios.find(r => r.value === value);
+          if (radio) {
+            radio.checked = true;
+            clearFieldError("document_type");
+            updateType();
+          }
+          const detailsElHelper = btn.closest("details");
+          if (detailsElHelper) { detailsElHelper.open = false; }
+          showStep(1);
+          document.getElementById("request-form").scrollIntoView({ behavior: "smooth", block: "start" });
+          purposeEl.focus();
+        });
+      });
+
+      document.getElementById("next-1").addEventListener("click", function () {
+        clearSummaryError();
+        clearErrors();
+        const bad = validateStep(1);
+        if (bad) {
+          showSummaryError();
+          focusField(bad);
+          return;
+        }
+        showStep(2);
+        firstEl.focus();
+      });
+      document.getElementById("back-2").addEventListener("click", function () {
+        clearSummaryError();
+        clearErrors();
+        showStep(1);
+      });
+      document.getElementById("next-2").addEventListener("click", function () {
+        clearSummaryError();
+        clearErrors();
+        const bad = validateStep(2);
+        if (bad) {
+          showSummaryError();
+          focusField(bad);
+          return;
+        }
+        showStep(3);
+      });
+      document.getElementById("back-3").addEventListener("click", function () {
+        clearSummaryError();
+        clearErrors();
+        showStep(2);
+      });
+      formEl.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || currentStep >= 3) { return; }
+        const tag = (event.target && event.target.tagName) || "";
+        if (tag === "TEXTAREA" || tag === "BUTTON" || tag === "A") { return; }
+        event.preventDefault();
+        if (currentStep === 1) { document.getElementById("next-1").click(); }
+        else if (currentStep === 2) { document.getElementById("next-2").click(); }
+      });
+
+      reuseBtn.addEventListener("click", applySavedDetails);
+      clearDetailsBtn.addEventListener("click", function () {
+        if (window.PortalUI) { PortalUI.storage.remove(DETAILS_KEY); }
+        refreshSavedBar();
+      });
+      refreshSavedBar();
+
       formEl.addEventListener("submit", async function (event) {
         event.preventDefault();
-        feedbackEl.className = "alert";
-        feedbackEl.innerHTML = "";
+        clearSummaryError();
+        clearErrors();
+        const bad = validateAllAndGo();
+        if (bad) { return; }
+
+        const first = firstEl.value.trim();
+        const middle = middleEl.value.trim();
+        const last = lastEl.value.trim();
+        const address = addressEl.value.trim();
+        const purpose = purposeEl.value.trim();
+        const docType = selectedType();
+        const sex = selectedSex();
+        const details = detailsEl.value.trim();
+        const birthdate = bdEl.value.trim();
+        const snapshot = {
+          first: first, middle: middle, last: last, sex: sex,
+          birthdate: birthdate, address: address,
+          document_type: docType, purpose: purpose
+        };
+        const wantRemember = rememberDetailsEl.checked;
         const fd = new FormData(formEl);
-        const first = String(fd.get("first") || "").trim();
-        const last = String(fd.get("last") || "").trim();
-        const address = String(fd.get("address") || "").trim();
-        const purpose = String(fd.get("purpose") || "").trim();
-        const docType = String(fd.get("document_type") || "").trim();
-        const sex = String(fd.get("sex") || "").trim();
-        const details = String(fd.get("details") || "").trim();
-        const birthdate = String(fd.get("birthdate") || "").trim();
-        const age = ageOf(birthdate);
-        if (!docType || !first || !last || !sex || !birthdate || !address || !purpose) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please fill out the document type, your first name, last name, sex, birthdate, address, and purpose.";
-          return;
-        }
-        if (!fd.get("consent")) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "You must consent to the Privacy Notice before submitting your request.";
-          return;
-        }
-        if (age === null || age < 0 || age > 120) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please enter a valid birthdate.";
-          return;
-        }
-        if (age < (MIN_AGE[docType] || 18)) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "You must be at least " + (MIN_AGE[docType] || 18) + " years old to request this document.";
-          return;
-        }
-        if (docType === "business" && !details) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please enter your business name and type.";
-          return;
-        }
-        if (purpose === "Other" && !details) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please describe the purpose when you select Other.";
-          return;
-        }
+
         submitBtn.disabled = true;
-        const originalLabel = submitBtn.textContent;
-        submitBtn.textContent = "Submitting...";
+        const originalHtml = submitBtn.innerHTML;
+        submitBtn.textContent = tr("Submitting...", "Isinusumite...");
         try {
           const res = await fetch(formEl.action, { method: "POST", body: fd });
           const data = await res.json().catch(() => null);
           if (res.ok && data && data.success) {
-            feedbackEl.className = "alert alert-success";
-            const refHtml = data.request_number
-              ? `<div class="ref-code">Reference #: ${String(data.request_number).replace(/[<>&"]/g, "")}</div>`
-              : "";
-            feedbackEl.innerHTML = `<strong>${String(data.message || "Request submitted.").replace(/[<>&"]/g, "")}</strong>${refHtml}<div style="margin-top:8px;font-size:13px;font-weight:500;">Save your reference number. You can check its status anytime on the <a href="track.php" style="color:inherit;font-weight:700;">Track Request</a> page using your reference and last name.</div>`;
-            setTimeout(() => feedbackEl.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
-            const _ref = data.request_number ? String(data.request_number).replace(/[<>&"]/g, "") : "";
-            if (_ref && typeof window.QRCode === "function") {
-              const qrBox = document.createElement("div");
-              qrBox.className = "qr-box";
-              feedbackEl.appendChild(qrBox);
-              new window.QRCode(qrBox, { text: _ref, width: 156, height: 156 });
-              const cap = document.createElement("span");
-              cap.className = "qr-caption";
-              cap.textContent = "Scan or save for reference";
-              qrBox.appendChild(cap);
+            const ref = data.request_number ? String(data.request_number) : "";
+            const name = [first, middle, last].filter(Boolean).join(" ");
+            const now = new Date();
+            const submittedDate = now.toLocaleDateString(lang() === "fil" ? "fil-PH" : "en-PH", { year: "numeric", month: "long", day: "numeric" });
+            renderSuccess({
+              request_number: ref,
+              resident_name: name,
+              document_label: docLabel(docType),
+              submitted_date: submittedDate
+            });
+            if (wantRemember && window.PortalUI) {
+              try { PortalUI.storage.set(DETAILS_KEY, JSON.stringify(snapshot)); } catch (_e) {}
+              refreshSavedBar();
             }
             formEl.reset();
-            updateType();
+            typeRadios.forEach(r => { r.checked = false; });
+            sexRadios.forEach(r => { r.checked = false; });
+            renderPurposes("");
+            updateAgeHint();
+            updateDetailsRequirement();
+            showStep(1);
+            setTimeout(() => feedbackEl.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
           } else {
             feedbackEl.className = "alert alert-error";
-            feedbackEl.textContent = (data && data.error) ? data.error : "Could not submit your request. Please try again.";
+            feedbackEl.textContent = (data && data.error) ? data.error : tr("Could not submit your request. Please try again.", "Hindi maisumite ang kahilingan. Pakisubukang muli.");
+            if (data && data.errors) {
+              Object.keys(data.errors).forEach(field => showFieldError(field, data.errors[field]));
+            }
           }
         } catch (_err) {
           feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Connection was interrupted while submitting. Please try again.";
+          feedbackEl.textContent = tr("Connection was interrupted while submitting. Please try again.", "Naantala ang koneksyon habang isinusumite. Pakisubukang muli.");
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = originalLabel;
+          submitBtn.innerHTML = originalHtml;
         }
       });
+
+      document.addEventListener("portal:prefs", function () {
+        if (lastOffice) {
+          if (lastOffice.state === "unavailable") { applyStatusUnavailable(); }
+          else { applyStatusUI(lastOffice.state, lastOffice.note); }
+        }
+        renderPurposes(purposeEl.value);
+        updateAgeHint();
+        updateDetailsRequirement();
+        showStep(currentStep);
+        if (lastSuccess) { renderSuccess(lastSuccess); }
+      });
+
+      updateType();
+      showStep(1);
     })();
   </script>
 <script id="submit-guard">

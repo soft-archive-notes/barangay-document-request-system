@@ -1,0 +1,89 @@
+/* Shared accessibility + bilingual helpers for the resident portal. */
+
+:root {
+  --portal-ts: 1;
+}
+
+body[data-text-size="1"] { --portal-ts: 1.12; }
+body[data-text-size="2"] { --portal-ts: 1.25; }
+
+/* Bilingual labels: English + Filipino side by side, or one at a time. */
+.lbl-fil { display: none; }
+body[data-lang="bilingual"] .lbl-fil { display: inline; }
+body[data-lang="bilingual"] .lbl-fil::before { content: " / "; }
+body[data-lang="bilingual"] .bi-block .lbl-fil { display: block; margin-top: 2px; }
+body[data-lang="bilingual"] .bi-block .lbl-fil::before { content: ""; }
+body[data-lang="fil"] .lbl-en { display: none; }
+body[data-lang="fil"] .lbl-fil { display: inline; }
+body[data-lang="fil"] .bi-block .lbl-fil { display: block; }
+body[data-lang="en"] .lbl-fil { display: none; }
+
+/* Language + text-size controls */
+.pref-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e5e9f0);
+  font-size: calc(13px * var(--portal-ts, 1));
+}
+.pref-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pref-label {
+  font-weight: 700;
+  color: var(--muted, #5b6475);
+  margin-right: 2px;
+}
+.pref-btn {
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e5e9f0);
+  background: var(--surface-subtle, #f0f3f8);
+  color: var(--text, #111827);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.pref-btn:hover { border-color: var(--accent, #13294b); }
+.pref-btn.active,
+.pref-btn[aria-pressed="true"] {
+  background: var(--accent, #13294b);
+  border-color: var(--accent, #13294b);
+  color: #fff;
+}
+.pref-btn:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 360px) {
+  .pref-bar { padding: 8px 9px; gap: 8px; }
+  .pref-btn { min-height: 44px; padding: 5px 8px; font-size: 12px; }
+}

@@ -152,8 +152,11 @@ function verification_signature_in_use(PDO $pdo, string $name): bool {
  * captain signatory, and a document fingerprint. Returns the updated row, or
  * null when the request is not approved, the schema is not migrated, or the
  * database write failed. Never generates anything for pending/rejected rows.
+ *
+ * Pass $forceNewCode = true after correcting an approved certificate so the
+ * previous QR code is invalidated and recorded as replaced.
  */
-function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
+function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNewCode = false): ?array {
     if (!verification_columns_ready($pdo)) {
         return null;
     }
@@ -191,12 +194,12 @@ function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
             $storedHash = trim((string) ($r["cert_document_hash"] ?? ""));
             $hashStale = ($hashValid && $currentHash !== $storedHash);
 
-            $changed = $signatory !== $storedSignatory || $code !== $storedCode || $hashStale;
-            if (!$codeValid) {
+            $changed = $signatory !== $storedSignatory || $code !== $storedCode || $hashStale || $forceNewCode;
+            if (!$codeValid || $forceNewCode) {
                 $code = verification_nonce_code();
                 $changed = true;
             }
-            if (!$codeValid || !$hashValid || $hashStale) {
+            if (!$codeValid || !$hashValid || $hashStale || $forceNewCode) {
                 // First issuance or re-issuance after an edit: snapshot the
                 // signature file currently configured for the captain too,
                 // so a later replacement cannot put a different signature above

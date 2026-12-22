@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS requests (
     document_type VARCHAR(30) NOT NULL,
     purpose VARCHAR(100) NOT NULL,
     details VARCHAR(255) NOT NULL DEFAULT '',
+    consent_given_at DATETIME DEFAULT NULL,
+    privacy_notice_version VARCHAR(20) NOT NULL DEFAULT '',
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
     remarks VARCHAR(255) NOT NULL DEFAULT '',
     processed_by VARCHAR(50) NOT NULL DEFAULT '',

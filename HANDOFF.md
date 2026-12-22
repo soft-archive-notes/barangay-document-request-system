@@ -1,13 +1,119 @@
 # Handoff
 Project: Barangay Document Request System
 ## Read first
-- There are no `.log` files in this repo (globbed `**/*.log`; none found).
+- Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
+- Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED and DEPLOYED on main `kilo-work` (`a4968f2`); deploy completed 2026-12-22. Capstone port + Phase 3 usability test still pending.
+- Live DB migration — the last unfinished step. This device cannot reach the InfinityFree DB (host does not resolve; free hosting blocks remote MySQL), so `staff/db-upgrade.php` was added: admin-only, additive, idempotent, runs the `docs/MIGRATION.md` statements from the browser. Path: Staff accounts → Database Upgrade, type `UPGRADE`.
+- Work split — see workspace-root `WORK_BREAKDOWN.md` (tracks 0–3, owners, dependencies, decision queue).
+- Phase 4 Government Readiness & Grant Features — PLANNED in workspace-root `PHASE4_GOVERNMENT_READINESS_PLAN.md` (proposed; awaiting approval; no code/migration yet); `docs/LOW_DIGITAL_LITERACY_PLAN.md` links to it.
+- Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
+- QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
 - Compare barangay clearance with the main features and list what's missing — DONE.
 - Solidify the plan before changing code — DONE.
 - Rotate MySQL password + FTP-deploy config/database.php — DONE (see Rotation log below).
 - Implement Editable Certificate feature — DONE (see Changes below).
+## Error check / update review (2026-12-22)
+Found and fixed:
+1. Privacy consent update (`cc1fa24`) inserted `consent_given_at` and `privacy_notice_version` but never added them to `schema.sql` or `docs/MIGRATION.md`. On any DB without those columns, `api/submit-request.php` fails with a 500 ("Unable to submit request. Please try again.") — the likely live website error.
+   - Added both columns to `schema.sql` and the migration SQL + verify notes in `docs/MIGRATION.md`.
+   - Made `api/submit-request.php` tolerate the old schema (falls back to the original INSERT column list until migration is applied) using `db_has_column()`.
+2. Certificate editing update (`424f59e`) did not actually re-issue the verification code on edit: `verification_ensure_for_request()` kept the old code, so old QR codes stayed "verified" and the "Replaced / Outdated" path never triggered.
+   - Added `$forceNewCode` parameter; `staff/edit-certificate.php` passes true for approved requests, which rotates the code and records the old one in `certificate_edits`.
+3. `config/schema.php` allowed-table list omitted `certificate_edits`, so `verify.php`'s replaced-code lookup always returned empty. Added it.
+Tests: `php -l` clean on changed PHP files; `php tests/unit.php` all 46 checks passed.
+Still needed on live: apply the new `ALTER TABLE requests ADD COLUMN consent_given_at ..., privacy_notice_version ...` migration (backup first). Not deployed. Note: live phpMyAdmin reported `#1060 Duplicate column name 'consent_given_at'`, so that column already exists there; `privacy_notice_version` still needs to be checked/added (migration SQL is now split into two single-column statements).
+## Dashboard header layout fix (2026-12-22)
+- `staff/dashboard.php`: replaced the inline-flex action wrapper in the "Signed in as" card with a `.session-actions` column. "My Account" and "Log out" now stack, stretch to equal width, and align to the right edge of the card; username + role badge stay left. Added a `max-width: 360px` adjustment so it fits small phones. Layout-only change; logout form/token behavior unchanged.
+- Upload: `staff/dashboard.php` only (no DB changes).
+- `deploy.sh`: added excludes for `HANDOFF.md` and `google*.html` so FTP deploys do not upload internal handoff notes or delete Google Search Console site-verification files.
+- Ported the same layout fix to the clearance worktree (`~/barangay-capstone-clearance`, branch `capstone-clearance`) and pushed it to `origin/capstone-clearance`. Deployed to both live sites on 2026-12-22: main `/htdocs` (also uploaded `api/submit-request.php`, `config/schema.php`, `config/verification.php`, `staff/edit-certificate.php`, `.kilo/kilo.jsonc`; preserved `google*.html`), capstone `/barangay-clearance.infinityfree.me/htdocs` (uploaded `staff/dashboard.php`, removed `install_images.php`). Clearance branch remains intentionally clearance-only (no privacy/edit/verify implementation).
+- Chrome still shows "Dangerous site" red interstitial while another browser opens the site: this is Google Safe Browsing (client-side flag), not a server/code error. Check Search Console Security & Manual Actions review status; wait for Google review/cache refresh; consider custom domain if shared `infinityfreeapp.com` parent domain is flagged.
+
+## Plan — QR verification / certificate polish (2026-12-22)
+
+Stack: PHP 8 + MySQL/PDO, vanilla JS, Apache `.htaccess`, vendored `qrcode.min.js`
+and `html5-qrcode.min.js`. No framework/build step.
+
+Findings from current code:
+- `config/certificate_render.php::certificate_logo()` emits relative `<img src="seal.png">`
+  / `<img src="bagong.png">`. Files exist locally (`staff/seal.png` 600x600,
+  `staff/bagong.png` 600x300) and are tracked, but `deploy.sh` intentionally
+  excludes `seal.png`/`bagong.png`, so the live server must have them separately.
+  Relative URLs can also break in saved/printed copies. CSP already allows
+  `img-src 'self' data:`, so Base64 data URIs are safe.
+- Certificate QR: `.verify-qr` is `0.95in` (~91px) with only `3px` padding and a
+  black border; JS renders a `104px` canvas. `qrcode.min.js` defaults to high
+  error correction (`H`) and has no built-in quiet zone, so the code is denser
+  and has too little white margin.
+- Verification URL: `verification_public_url()` returns
+  `<base>/verify.php?code=<64 hex>` (~105 chars). That makes the QR dense.
+- `verify.php` already verifies approved rows and shows title, reference,
+  holder, purpose, approval date, signatory, short + full fingerprint. Missing /
+  malformed / unknown / tampered codes get the generic "No matching approved
+  certificate found." page (privacy-preserving); replaced codes show
+  "Certificate Corrected"; rate limit is 60 req / 10 min per IP.
+- Placeholders: defaults in `config/settings.php` still have
+  `HON. JUAN DELA CRUZ`, `SAMPLE MEMBER 1..7`, `HON. SAMPLE SK CHAIRMAN`,
+  `SAMPLE SECRETARY`, `SAMPLE TREASURER`; fallbacks in
+  `config/certificate_render.php` and `config/verification.php` say
+  `HON. SAMPLE PUNONG BARANGAY`. `watermark_enabled` defaults to `1`
+  (`SAMPLE - NOT VALID`). Live DB `barangay_settings` values override defaults
+  once saved in Admin → Barangay Settings.
+
+### 1. Fix header assets
+- Change `certificate_logo()` to read the server-side file and return an inline
+  `data:<mime>;base64,...` URI (validate PNG/JPEG/WebP, cap size), with the
+  current dashed-circle placeholder fallback if the file is missing/unreadable.
+  This keeps logos in print/PDF saves and avoids relative-path breakage.
+- Verify `staff/seal.png` and `staff/bagong.png` exist on the live server
+  (deploy excludes them); upload manually via File Manager/FTP if missing.
+- Add a unit check for the data-URI helper.
+
+### 2. Improve QR readability + URL structure
+- QR CSS/JS: display ~1.25in–1.35in (~120px on screen) with a proper white
+  quiet zone (>= 4 modules, e.g. `padding: 8–10px`, white background, subtle
+  outer border); render canvas at higher resolution (e.g. 240–300px) so print
+  stays sharp; set `correctLevel: QRCode.CorrectLevel.M`, pure `#000`/`#fff`.
+- Short URL: add `.htaccess` rewrite `^v/([a-f0-9]{32,64})/?$ -> verify.php?code=$1`
+  and have `verification_public_url()` return `<base>/v/<code>`.
+- Option (recommended for density): issue new codes as 32 hex chars (128-bit)
+  via `bin2hex(random_bytes(16))`; accept both 32- and 64-hex in
+  `verification_code_is_valid()` so old codes/QRs still verify. Update
+  `tests/unit.php`, `docs/TEST_PLAN.md`, `README.md`, `docs/OPERATIONS.md`,
+  `docs/MIGRATION.md` and schema comments accordingly. With `/v/` + 32 hex +
+  ECC M the QR drops to roughly version 4–5 (~33–37 modules) vs ~61 now.
+  Alternative: keep 64 hex (256-bit) and only shorten the route; QR stays dense.
+- Update unit check for canonical URL and code format.
+
+### 3. Test verification endpoint
+- Unit tests: URL format, 32/64 code validation, uppercase normalization still
+  works, tampered/invalid/missing codes rejected, fingerprint mismatch changes.
+- Manual/staging tests with a real approved request: scan printed/saved QR;
+  confirm `verify.php` shows the same Reference No., short fingerprint, resident
+  name, issuance/approval date and signatory as the certificate; change one
+  character in the code and confirm generic "No matching approved certificate
+  found." (equivalent to "Invalid or Unverified Record"); confirm no address /
+  birthdate / contact data; confirm replaced code after certificate edit shows
+  "Certificate Corrected"; check rate-limit 429.
+- Optional: adjust not-found heading copy to "Invalid or Unverified Record" if
+  the user prefers that exact wording (keep generic body for privacy).
+
+### 4. Replace placeholder data before live use
+- Obtain the current Barangay Estefania officials list from the user/barangay;
+  enter via Admin → Barangay Settings (Punong Barangay, SK Chair, Secretary,
+  Treasurer, council members one per line without "HON."; certificate prepends
+  "HON." to members). Save and confirm new certificates + verify page show real
+  names.
+- Optionally update `config/settings.php` defaults (and replace the
+  `HON. SAMPLE PUNONG BARANGAY` fallback with a neutral fallback) only after
+  real names are confirmed — do not guess official names.
+- Keep `SAMPLE - NOT VALID` watermark enabled until the barangay authorizes live
+  issuance; then disable in Settings with the confirmation checkbox.
+- Note: already-approved certificates keep their snapshotted captain name;
+  updating an old certificate requires the Edit Certificate flow (rotates QR).
+
 ## Findings
 - Barangay Clearance (`clearance`) has full feature parity with all other document types: request form (purposes Employment/Government transaction/ID application/Travel/Other, min age 18), dashboard approve/reject with remarks + Print certificate link, `BARANGAY CLEARANCE` certificate title/body, public track.php lookup, and verify.php QR verification.
 - No clearance-specific gaps. System-wide gaps (docs/OPERATIONS.md known limitations): no email/SMS, no public file uploads, no online payments, no PDF certificate snapshots, QR verification is not PKI/e-signature, no MySQL integration tests, no per-device session list, no claim-stub reprint.
@@ -58,3 +164,149 @@ Rules followed:
 - Work only on the kilo-work branch
 - No passwords, keys or resident data in files
 - Update this file before stopping
+
+## Plan — Low Digital Literacy Accessibility (proposed 2026-12-22, not yet implemented)
+
+- Answer sheet + full plan: `docs/LOW_DIGITAL_LITERACY_PLAN.md` (fill in Q1–Q6).
+
+### Goal
+Make the resident portal usable by people with low digital literacy (first-time
+smartphone users, seniors, low reading confidence) without changing the core
+request/tracking/verification workflow.
+
+### Guiding principles
+- One thing at a time: break the long form into short, clearly numbered steps.
+- Plain bilingual wording (English + Filipino; ask whether Hiligaynon is needed
+  for Barangay Estefania) with examples instead of jargon.
+- Tap, don't type: big tappable choices, fewer free-text fields, larger text.
+- Never lose the reference number: copy / print / QR / "remember on this device".
+- Human help always visible: office hours, location, contact, "ask staff to help".
+- Works on cheap phones and slow data: no heavy assets, high contrast, 48px targets.
+
+### Phase 1 — Quick wins (no DB changes, main portal first)
+1. **Plain bilingual copy**: add Filipino labels/hints beside English (e.g.
+   "First Name / Unang Pangalan", "Birthdate / Kaarawan", "Address / Tirahan").
+   Explain confusing document names with one-line descriptions (Cedula, Good
+   Moral, First-Time Jobseeker, Business Clearance).
+2. **"Which document do I need?" helper**: short plain-language guide or 3-4
+   simple questions above the form mapping to the right document type, plus
+   "Not sure? Ask barangay staff."
+3. **Step-by-step form (3 steps)**: 1) What do you need? 2) Your details
+   3) Review & submit. Progress label ("Step 1 of 3"), Back/Next, keep values
+   when moving between steps, validate per step.
+4. **Larger controls**: replace document-type and sex dropdowns with big visible
+   radio tiles/cards; keep 16px+ inputs (avoid iOS zoom), 48px tap targets,
+   clear focus states, `aria-describedby` for hints/errors.
+5. **Friendlier errors**: inline message under the exact field + red summary at
+   top; focus/scroll to first invalid field; plain wording; green check for
+   completed required fields. Show computed age ("Age 24 — eligible") beside
+   birthdate hint.
+6. **Reference number safety**:
+   - Success screen: large reference number, "Copy" button, "Print / Save claim
+     stub" (print CSS), QR, and plain next steps ("Wait for review → check
+     status → bring ID when claiming").
+   - Track page: example format `IND-YYYYMMDD-XXXXXX`, auto-uppercase and strip
+     spaces/punctuation, "Where do I find this?" help, link/QR that prefills
+     `ref` (`track.php?ref=...`, last name still required).
+   - Optional "Remember on this device" (localStorage of reference + last name
+     only, with a clear note and "Forget" button) to prefill Track.
+7. **Help card**: office hours/location/contact and "Ask a family member or
+   barangay staff to help you" near the form and on Track; "What to bring when
+   claiming" list.
+8. **Accessibility pass**: 320px phone width, Android Chrome, keyboard, screen
+   reader labels, contrast, 200% zoom, slow connection.
+
+### Phase 2 — Assisted channels (small features, staff side)
+- Staff "New request (walk-in/assisted)" encoding form reusing the same
+  validation, with immediate printable claim stub.
+- "Reprint claim stub" from the staff dashboard (also useful when residents
+  lose their reference).
+- Printable one-page "Paano mag-request" flyer with big steps + portal QR code
+  for the barangay hall / purok bulletin boards.
+- Optional SMS notification only if a real gateway is available; InfinityFree
+  has no built-in SMS/email — treat as future/out of scope unless provided.
+
+### Phase 3 — Test with real users
+- Usability test with ~5 residents (include seniors / first-time smartphone
+  users): task = request a document and track it with no help. Measure
+  completion, time, and where they get stuck.
+- Short Filipino feedback form; fix top 3 friction points.
+- Re-run `php tests/unit.php` and manual checklist on both phone and desktop.
+
+### Open questions before implementing
+- Language: Filipino only, or Filipino + Hiligaynon (Bacolod/Brgy. Estefania)?
+- Apply Phase 1 to main portal only, or also adapt the clearance-only capstone?
+- Start with Phase 1 step-by-step form + bilingual copy?
+
+## Implemented — Low Digital Literacy Phase 1 + Phase 2 (2026-12-22)
+
+Approved plan: `docs/LOW_DIGITAL_LITERACY_PLAN.md` (English + Filipino,
+main portal first, Phase 1 then Phase 2 excluding SMS, then Phase 3 test).
+
+### Main portal (`kilo-work`) changes
+- `assets/portal.css` + `assets/portal.js` (new): shared language
+  (`Bilingual | English | Filipino`) and text-size (`A- / A+`) controls,
+  saved in localStorage (`bdrs_lang`, `bdrs_textsize`); bilingual label
+  helpers; focus-visible outlines; 320px adjustments.
+- `index.html`: 3-step form (Document → Your details → Review & submit) with
+  progress indicator, Back/Next, per-step validation; document type and sex as
+  large choice cards; plain-language document descriptions; "Not sure which
+  document?" helper; bilingual labels/hints/messages; inline field errors +
+  summary + focus first invalid field; live age check; opt-in "Reuse my
+  previous details on this device" (localStorage `bdrs_saved_details`, clear
+  button, shared-device warning); success screen with big reference number,
+  Copy button, QR, prefilled Track link, next steps, and printable paper claim
+  stub (`Print / Save claim stub`); privacy-safe help card (links existing
+  office status, no contact number, paper fallback).
+- `track.php`: bilingual UI, text-size toggle, reference format example and
+  input normalization (uppercase, strip spaces), "Where do I find my reference
+  number?" help, opt-in "Remember on this device" (localStorage
+  `bdrs_saved_track`) with "Forget saved data", shared-device warning, copy
+  reference button, help card with paper claim stub note.
+- `config/requests.php` (new): shared request rules + validation + creation
+  (used by public API and staff walk-in form); `api/submit-request.php` now
+  uses it (same response shape + optional `errors` map).
+- `staff/new-request.php` (new): staff walk-in/assisted encoding form with
+  consent confirmation; creates request and opens printable claim stub.
+- `staff/claim-stub.php` (new): printable claim stub with QR, reference, name,
+  document, status, date, office status, bilingual instructions; used for
+  walk-ins and reprints.
+- `staff/dashboard.php`: added "+ New walk-in request" and "Print flyer"
+  links, and "Print claim stub" link on every request card.
+- `flyer.php` (new): printable one-page bilingual "Paano Mag-request / How to
+  Request" flyer with portal QR code for barangay hall / purok boards.
+- `tests/unit.php`: added 10 checks for shared request validation (valid
+  request, middle-name normalization, age, consent, business/Other details,
+  purpose/sex/length rules).
+- `docs/USABILITY_TEST.md` (new): Phase 3 test plan, observation checklist,
+  short Filipino/English feedback form, top-3 fix template.
+
+### Verification
+- `php -l` on all PHP files: no syntax errors.
+- `php tests/unit.php`: all checks pass.
+- Inline JS syntax checked with `node --check`: pass.
+- QR codes on the success screen, printable claim stub, and staff claim stub
+  now encode the absolute Track URL with `?ref=` prefilled (last name still
+  required), so scanning opens Track Request directly.
+- No database migration needed or run.
+- Deployed to main `/htdocs` on 2026-12-22 (deploy completed); not yet ported to
+  `capstone-clearance` (plan says port after the main portal is tested).
+
+## Admin database upgrade page (2026-12-22)
+- Added `staff/db-upgrade.php` (admin-only) because the live InfinityFree DB cannot be
+  reached from this device (`sql105.infinityfree.com` does not resolve; free hosting blocks
+  remote MySQL), so the migration could not be applied locally.
+- It lists every expected table, column, and index from `docs/MIGRATION.md`/`schema.sql`
+  with Applied / Missing / Blocked status, then applies only the missing additive
+  statements after a typed `UPGRADE` confirmation + CSRF token. It never drops, renames, or
+  truncates anything, and is idempotent (duplicate column/key is treated as already present).
+- Detection uses direct `SHOW TABLES` / `SHOW COLUMNS` / `SHOW INDEX` queries rather than
+  `db_table_columns()`, because that helper caches per request and would report stale state
+  after the upgrade.
+- Successful runs are written to the activity log. Linked from `staff/admin.php`
+  ("Database Upgrade").
+- `docs/MIGRATION.md` gained "Option B — run it from the app" with the same steps.
+- `deploy.sh` now also excludes `EXECUTION_STATUS.md` and `WORK_BREAKDOWN.md`.
+- Added workspace-root `WORK_BREAKDOWN.md` splitting the remaining work into tracks 0–3 with
+  owners, dependencies, and the open decision queue.
+- Verification: `php -l` clean; `php tests/unit.php` all checks pass. No migration run.

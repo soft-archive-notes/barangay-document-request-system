@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — low digital literacy accessibility (Phase 1 + Phase 2)
+
+### Added
+- `assets/portal.css` + `assets/portal.js`: shared bilingual label helpers, `Bilingual | English | Filipino` language switcher, and `A- / A+` text-size toggle saved in localStorage; focus-visible outlines and 320px-friendly layout.
+- `index.html`: bilingual plain-language labels/hints, document and sex choice cards, "Which document do I need?" helper, 3-step form (Document → Details → Review & submit) with per-step validation, inline + summary errors, live age check, opt-in "Reuse my previous details on this device" with Clear button and shared-device warning, and a success screen with reference number, Copy, Track link, QR to the prefilled Track page, next steps, and printable paper claim stub.
+- `track.php`: bilingual UI and text-size toggle, reference format example and input cleanup, "Where do I find my reference number?" help, opt-in "Remember on this device" with Forget button and shared-device warning, copy button, and help card with paper claim stub note.
+- `config/requests.php`: shared document/purpose/age rules, validation, and request creation used by both the public API and staff walk-in form.
+- `staff/new-request.php`: staff-assisted walk-in encoding form with consent confirmation; opens the printable claim stub after saving.
+- `staff/claim-stub.php`: printable bilingual claim stub with reference, QR to the prefilled Track page, resident/document/status/office details, and instructions; reprintable from the dashboard.
+- `flyer.php`: printable one-page bilingual "Paano Mag-request / How to Request" flyer with portal QR code.
+- `docs/USABILITY_TEST.md`: Phase 3 usability test plan, observation checklist, and short Filipino/English feedback form.
+- `staff/dashboard.php`: "+ New walk-in request", "Print flyer", and per-request "Print claim stub" links.
+
+### Changed
+- `api/submit-request.php`: now uses `config/requests.php` for validation and creation; same success response plus optional `errors` field on 422.
+- `tests/unit.php`: added 10 checks for shared request validation and normalization.
+
+## Unreleased — fixes for privacy consent and certificate edit verification
+
+### Fixed
+- `schema.sql` and `docs/MIGRATION.md`: added the missing `requests.consent_given_at` and `requests.privacy_notice_version` columns used by `api/submit-request.php`. Without them, submitting a request returned a 500 error on existing installs.
+- `api/submit-request.php`: falls back to the original INSERT column list when the consent columns have not been migrated yet, so the public form keeps working before the migration is applied.
+- `config/verification.php` + `staff/edit-certificate.php`: editing an approved certificate now forces a new verification code, invalidating the old QR code as intended and recording it in `certificate_edits`.
+- `config/schema.php`: added `certificate_edits` to the allowed schema-inspection tables so `verify.php` can resolve replaced verification codes.
+
 ## Unreleased — digital-first certificate verification (QR, signatory, fingerprint)
 
 ### Added

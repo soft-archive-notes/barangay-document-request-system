@@ -151,7 +151,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
             // Re-issue verification code/fingerprint for the corrected certificate.
-            $verifiedRow = verification_ensure_for_request($pdo, $requestId);
+            $verifiedRow = verification_ensure_for_request($pdo, $requestId, $r["status"] === "approved");
             $newCode = null;
             if ($verifiedRow !== null) {
                 $newCode = (string) ($verifiedRow["verification_code"] ?? "");
