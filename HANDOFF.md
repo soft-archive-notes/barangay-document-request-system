@@ -155,10 +155,11 @@ Rules followed:
 3. Re-run baseline checks after any further change.
 4. Update this file before stopping.
 ## Deployment status (main site)
-- Editable Certificate feature — deployed to main site, untested.
-- Privacy consent — deployed to main site, untested.
-- Google review — pending.
-- Clearance — not done.
+- Low-digital-literacy release (`a4968f2`) — deployed 2026-12-22, deploy verified complete.
+- Admin database upgrade page (`39ec011`) — deploying 2026-12-22.
+- Editable Certificate + privacy consent — code deployed; need the DB migration to be usable.
+- Google Search Console review — pending (client-side "Dangerous site" flag, not a server error).
+- Clearance capstone (`capstone-clearance`) — separate live site, deployed; accessibility port pending.
 
 ## Rules
 - Work only on the kilo-work branch
