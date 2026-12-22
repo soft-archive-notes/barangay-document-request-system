@@ -249,9 +249,9 @@ echo '<div class="session-bar session-top">
     <span>Signed in as <strong>' . h($_SESSION["username"]) . '</strong></span>
     <span class="badge ' . $roleBadgeClass . '">' . h($role) . '</span>
   </div>
-  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-    <a class="nav-btn" href="account.php" style="padding:6px 12px; font-size:0.8rem;">My Account</a>
-    <form method="post" style="margin:0;">
+  <div class="session-actions">
+    <a class="nav-btn" href="account.php">My Account</a>
+    <form method="post">
       <input type="hidden" name="token" value="' . $token . '">
       <button name="action" value="logout" class="btn-logout">Log out</button>
     </form>
@@ -467,7 +467,37 @@ echo '<style>
   .session-top { position: sticky; top: 0; z-index: 50; margin-top: 0; margin-bottom: 14px; padding: 6px 10px; flex-wrap: nowrap; gap: 8px; }
   .session-top .session-meta { font-size: 0.78rem; gap: 6px; min-width: 0; }
   .session-top .badge { font-size: 0.62rem; padding: 2px 8px; }
-  .session-top .btn-logout { width: auto; min-height: 0; padding: 6px 12px; font-size: 0.8rem; white-space: nowrap; }
+  .session-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    flex: 0 0 auto;
+    width: 6.9rem;
+    margin-left: auto;
+  }
+  .session-actions form { margin: 0; }
+  .session-actions .nav-btn,
+  .session-actions .btn-logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  @media (max-width: 360px) {
+    .session-top { padding: 6px 8px; gap: 6px; }
+    .session-top .session-meta { font-size: 0.74rem; }
+    .session-actions { width: 6.4rem; gap: 5px; }
+    .session-actions .nav-btn,
+    .session-actions .btn-logout { padding: 6px 6px; font-size: 0.76rem; }
+  }
   .pager { margin: 14px 0; text-align: center; }
   .pager-info { font-size: 0.85rem; color: var(--label); margin-bottom: 8px; }
   .pager-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
