@@ -45,6 +45,12 @@ ALTER TABLE requests
   ADD COLUMN cert_document_hash CHAR(64) DEFAULT NULL,
   ADD UNIQUE KEY uq_requests_verification (verification_code);
 
+ALTER TABLE requests
+  ADD COLUMN consent_given_at DATETIME DEFAULT NULL;
+
+ALTER TABLE requests
+  ADD COLUMN privacy_notice_version VARCHAR(20) NOT NULL DEFAULT '';
+
 CREATE TABLE IF NOT EXISTS certificate_edits (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     request_id INT UNSIGNED NOT NULL,
@@ -61,7 +67,7 @@ CREATE TABLE IF NOT EXISTS certificate_edits (
 
 ```
 
-If you have not applied the account-lifecycle/remarks migration yet, run all four statements above (the last one covers certificate verification). If a statement reports `Duplicate column name` or `Duplicate key name`, remove only the existing column/key clauses from that statement and run the remaining clauses. Never drop columns or tables to force the migration.
+If you have not applied the account-lifecycle/remarks migration yet, run all six statements above (the fourth covers certificate verification and the last two cover privacy consent). If a statement reports `Duplicate column name` or `Duplicate key name`, remove only the existing column/key clauses from that statement and run the remaining clauses — for example, if `consent_given_at` already exists, run only the `privacy_notice_version` statement. Never drop columns or tables to force the migration.
 
 `barangay_settings` is also created automatically the first time settings are loaded, but creating it here keeps the schema explicit.
 
@@ -74,7 +80,7 @@ DESCRIBE barangay_settings;
 SELECT id, username, role, status, session_version, must_change_password FROM staff;
 ```
 
-All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately.
+All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately. Existing requests should show `consent_given_at = NULL` and empty `privacy_notice_version`; new submissions record the consent timestamp and notice version (`1.0`).
 
 Confirm the verification columns and index with:
 

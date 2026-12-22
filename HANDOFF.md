@@ -1,13 +1,24 @@
 # Handoff
 Project: Barangay Document Request System
 ## Read first
-- There are no `.log` files in this repo (globbed `**/*.log`; none found).
+- Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
+- Check website error + review recent updates — DONE (fixes applied, not committed/deployed).
 - Compare barangay clearance with the main features and list what's missing — DONE.
 - Solidify the plan before changing code — DONE.
 - Rotate MySQL password + FTP-deploy config/database.php — DONE (see Rotation log below).
 - Implement Editable Certificate feature — DONE (see Changes below).
+## Error check / update review (2026-12-22)
+Found and fixed:
+1. Privacy consent update (`cc1fa24`) inserted `consent_given_at` and `privacy_notice_version` but never added them to `schema.sql` or `docs/MIGRATION.md`. On any DB without those columns, `api/submit-request.php` fails with a 500 ("Unable to submit request. Please try again.") — the likely live website error.
+   - Added both columns to `schema.sql` and the migration SQL + verify notes in `docs/MIGRATION.md`.
+   - Made `api/submit-request.php` tolerate the old schema (falls back to the original INSERT column list until migration is applied) using `db_has_column()`.
+2. Certificate editing update (`424f59e`) did not actually re-issue the verification code on edit: `verification_ensure_for_request()` kept the old code, so old QR codes stayed "verified" and the "Replaced / Outdated" path never triggered.
+   - Added `$forceNewCode` parameter; `staff/edit-certificate.php` passes true for approved requests, which rotates the code and records the old one in `certificate_edits`.
+3. `config/schema.php` allowed-table list omitted `certificate_edits`, so `verify.php`'s replaced-code lookup always returned empty. Added it.
+Tests: `php -l` clean on changed PHP files; `php tests/unit.php` all 46 checks passed.
+Still needed on live: apply the new `ALTER TABLE requests ADD COLUMN consent_given_at ..., privacy_notice_version ...` migration (backup first). Not deployed. Note: live phpMyAdmin reported `#1060 Duplicate column name 'consent_given_at'`, so that column already exists there; `privacy_notice_version` still needs to be checked/added (migration SQL is now split into two single-column statements).
 ## Findings
 - Barangay Clearance (`clearance`) has full feature parity with all other document types: request form (purposes Employment/Government transaction/ID application/Travel/Other, min age 18), dashboard approve/reject with remarks + Print certificate link, `BARANGAY CLEARANCE` certificate title/body, public track.php lookup, and verify.php QR verification.
 - No clearance-specific gaps. System-wide gaps (docs/OPERATIONS.md known limitations): no email/SMS, no public file uploads, no online payments, no PDF certificate snapshots, QR verification is not PKI/e-signature, no MySQL integration tests, no per-device session list, no claim-stub reprint.

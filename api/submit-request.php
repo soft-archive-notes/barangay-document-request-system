@@ -7,6 +7,7 @@ date_default_timezone_set("Asia/Manila");
 
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/ratelimit.php";
+require_once __DIR__ . "/../config/schema.php";
 
 // Slow down spam: at most 8 requests per visitor and 60 in total every 10 minutes
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -119,27 +120,49 @@ try {
 
     $pdo->beginTransaction();
 
-    // Save the application
-    $sql = "INSERT INTO requests
-        (first_name, middle_name, last_name, sex, birthdate,
-         address, document_type, purpose, details,
-         consent_given_at, privacy_notice_version)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)";
+    // Save the application. The consent columns come from the migration, so
+    // fall back to the original column list until it has been applied.
+    if (
+        db_has_column($pdo, "requests", "consent_given_at")
+        && db_has_column($pdo, "requests", "privacy_notice_version")
+    ) {
+        $sql = "INSERT INTO requests
+            (first_name, middle_name, last_name, sex, birthdate,
+             address, document_type, purpose, details,
+             consent_given_at, privacy_notice_version)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)";
+        $params = [
+            $first,
+            $middle,
+            $last,
+            $sex,
+            $birthdate,
+            $address,
+            $docType,
+            $purpose,
+            $details,
+            "1.0",
+        ];
+    } else {
+        $sql = "INSERT INTO requests
+            (first_name, middle_name, last_name, sex, birthdate,
+             address, document_type, purpose, details)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        $params = [
+            $first,
+            $middle,
+            $last,
+            $sex,
+            $birthdate,
+            $address,
+            $docType,
+            $purpose,
+            $details,
+        ];
+    }
 
     $stmt = $pdo->prepare($sql);
-
-    $stmt->execute([
-        $first,
-        $middle,
-        $last,
-        $sex,
-        $birthdate,
-        $address,
-        $docType,
-        $purpose,
-        $details,
-        "1.0",
-    ]);
+    $stmt->execute($params);
 
     // Generate database-based reference number
     $id = $pdo->lastInsertId();

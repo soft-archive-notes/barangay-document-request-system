@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — fixes for privacy consent and certificate edit verification
+
+### Fixed
+- `schema.sql` and `docs/MIGRATION.md`: added the missing `requests.consent_given_at` and `requests.privacy_notice_version` columns used by `api/submit-request.php`. Without them, submitting a request returned a 500 error on existing installs.
+- `api/submit-request.php`: falls back to the original INSERT column list when the consent columns have not been migrated yet, so the public form keeps working before the migration is applied.
+- `config/verification.php` + `staff/edit-certificate.php`: editing an approved certificate now forces a new verification code, invalidating the old QR code as intended and recording it in `certificate_edits`.
+- `config/schema.php`: added `certificate_edits` to the allowed schema-inspection tables so `verify.php` can resolve replaced verification codes.
+
 ## Unreleased — digital-first certificate verification (QR, signatory, fingerprint)
 
 ### Added
