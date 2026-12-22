@@ -234,6 +234,7 @@ page_top("Admin");
   <a class="nav-btn" href="dashboard.php">&larr; Back to requests</a>
   <a class="nav-btn" href="logs.php">Activity Log</a>
   <a class="nav-btn" href="settings.php">Barangay Settings</a>
+  <a class="nav-btn" href="db-upgrade.php">Database Upgrade</a>
 </div>
 
 <div class="admin-top">

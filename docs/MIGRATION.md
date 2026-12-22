@@ -69,6 +69,23 @@ CREATE TABLE IF NOT EXISTS certificate_edits (
 
 If you have not applied the account-lifecycle/remarks migration yet, run all six statements above (the fourth covers certificate verification and the last two cover privacy consent). If a statement reports `Duplicate column name` or `Duplicate key name`, remove only the existing column/key clauses from that statement and run the remaining clauses — for example, if `consent_given_at` already exists, run only the `privacy_notice_version` statement. Never drop columns or tables to force the migration.
 
+### Option B — run it from the app (no phpMyAdmin needed)
+
+An admin account can apply the same additive changes from the browser:
+
+1. Back up the database first (phpMyAdmin → Export), as described above.
+2. Log in as an **admin** and open **Staff accounts → Database Upgrade**
+   (`staff/db-upgrade.php`).
+3. The page lists every table, column, and index as **Applied / Missing**.
+   Type `UPGRADE` and submit; only the missing items are applied.
+4. Reload the page — every row should read **Applied**. The run is recorded in
+   the activity log.
+
+The page never drops, renames, or truncates anything, skips what already
+exists, and is safe to submit twice. Staff accounts (non-admin) cannot open it.
+You may delete `staff/db-upgrade.php` from the server after the upgrade if you
+prefer, though leaving it in place is harmless.
+
 `barangay_settings` is also created automatically the first time settings are loaded, but creating it here keeps the schema explicit.
 
 ## 3. Verify

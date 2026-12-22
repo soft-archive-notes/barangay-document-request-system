@@ -4,7 +4,9 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
-- Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED on main `kilo-work` (commit `a4968f2`); deploy started 2026-12-22 (still running in background); capstone port + Phase 3 usability test pending.
+- Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED and DEPLOYED on main `kilo-work` (`a4968f2`); deploy completed 2026-12-22. Capstone port + Phase 3 usability test still pending.
+- Live DB migration — the last unfinished step. This device cannot reach the InfinityFree DB (host does not resolve; free hosting blocks remote MySQL), so `staff/db-upgrade.php` was added: admin-only, additive, idempotent, runs the `docs/MIGRATION.md` statements from the browser. Path: Staff accounts → Database Upgrade, type `UPGRADE`.
+- Work split — see workspace-root `WORK_BREAKDOWN.md` (tracks 0–3, owners, dependencies, decision queue).
 - Phase 4 Government Readiness & Grant Features — PLANNED in workspace-root `PHASE4_GOVERNMENT_READINESS_PLAN.md` (proposed; awaiting approval; no code/migration yet); `docs/LOW_DIGITAL_LITERACY_PLAN.md` links to it.
 - Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
 - QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
@@ -281,5 +283,24 @@ main portal first, Phase 1 then Phase 2 excluding SMS, then Phase 3 test).
   now encode the absolute Track URL with `?ref=` prefilled (last name still
   required), so scanning opens Track Request directly.
 - No database migration needed or run.
-- Not deployed yet; not yet ported to `capstone-clearance` (plan says port after
-  the main portal is tested).
+- Deployed to main `/htdocs` on 2026-12-22 (deploy completed); not yet ported to
+  `capstone-clearance` (plan says port after the main portal is tested).
+
+## Admin database upgrade page (2026-12-22)
+- Added `staff/db-upgrade.php` (admin-only) because the live InfinityFree DB cannot be
+  reached from this device (`sql105.infinityfree.com` does not resolve; free hosting blocks
+  remote MySQL), so the migration could not be applied locally.
+- It lists every expected table, column, and index from `docs/MIGRATION.md`/`schema.sql`
+  with Applied / Missing / Blocked status, then applies only the missing additive
+  statements after a typed `UPGRADE` confirmation + CSRF token. It never drops, renames, or
+  truncates anything, and is idempotent (duplicate column/key is treated as already present).
+- Detection uses direct `SHOW TABLES` / `SHOW COLUMNS` / `SHOW INDEX` queries rather than
+  `db_table_columns()`, because that helper caches per request and would report stale state
+  after the upgrade.
+- Successful runs are written to the activity log. Linked from `staff/admin.php`
+  ("Database Upgrade").
+- `docs/MIGRATION.md` gained "Option B — run it from the app" with the same steps.
+- `deploy.sh` now also excludes `EXECUTION_STATUS.md` and `WORK_BREAKDOWN.md`.
+- Added workspace-root `WORK_BREAKDOWN.md` splitting the remaining work into tracks 0–3 with
+  owners, dependencies, and the open decision queue.
+- Verification: `php -l` clean; `php tests/unit.php` all checks pass. No migration run.
