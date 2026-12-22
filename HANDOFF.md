@@ -23,6 +23,7 @@ Still needed on live: apply the new `ALTER TABLE requests ADD COLUMN consent_giv
 ## Dashboard header layout fix (2026-12-22)
 - `staff/dashboard.php`: replaced the inline-flex action wrapper in the "Signed in as" card with a `.session-actions` column. "My Account" and "Log out" now stack, stretch to equal width, and align to the right edge of the card; username + role badge stay left. Added a `max-width: 360px` adjustment so it fits small phones. Layout-only change; logout form/token behavior unchanged.
 - Upload: `staff/dashboard.php` only (no DB changes).
+- Ported the same layout fix to the clearance worktree (`~/barangay-capstone-clearance`, branch `capstone-clearance`) and pushed it to `origin/capstone-clearance`; both live sites still need the file deployed manually/FTP. Clearance branch remains intentionally clearance-only (no privacy/edit/verify implementation).
 - Chrome still shows "Dangerous site" red interstitial while another browser opens the site: this is Google Safe Browsing (client-side flag), not a server/code error. Check Search Console Security & Manual Actions review status; wait for Google review/cache refresh; consider custom domain if shared `infinityfreeapp.com` parent domain is flagged.
 
 ## Plan — QR verification / certificate polish (2026-12-22)
