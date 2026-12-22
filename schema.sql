@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS requests (
     details VARCHAR(255) NOT NULL DEFAULT '',
     consent_given_at DATETIME DEFAULT NULL,
     privacy_notice_version VARCHAR(20) NOT NULL DEFAULT '',
+    source VARCHAR(20) NOT NULL DEFAULT 'online',
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
     remarks VARCHAR(255) NOT NULL DEFAULT '',
     processed_by VARCHAR(50) NOT NULL DEFAULT '',
@@ -37,6 +38,9 @@ CREATE TABLE IF NOT EXISTS requests (
     captain_signatory VARCHAR(120) NOT NULL DEFAULT '',
     captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
     cert_document_hash CHAR(64) DEFAULT NULL,
+    verification_expires_at DATE DEFAULT NULL,
+    verification_revoked_at DATETIME DEFAULT NULL,
+    verification_revoked_reason VARCHAR(255) NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_requests_number (request_number),
     UNIQUE KEY uq_requests_verification (verification_code),
@@ -60,6 +64,8 @@ CREATE TABLE IF NOT EXISTS logs (
     action VARCHAR(100) NOT NULL,
     request_number VARCHAR(32) NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    prev_hash CHAR(64) NOT NULL DEFAULT '',
+    entry_hash CHAR(64) NOT NULL DEFAULT '',
     KEY idx_logs_created (created_at),
     KEY idx_logs_staff (staff_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -79,6 +85,22 @@ CREATE TABLE IF NOT EXISTS barangay_settings (
     updated_by VARCHAR(50) NOT NULL DEFAULT '',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_settings_key (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS verification_tombstones (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code CHAR(64) NOT NULL,
+    request_number VARCHAR(32) NOT NULL DEFAULT '',
+    document_type VARCHAR(30) NOT NULL DEFAULT '',
+    issued_at DATETIME DEFAULT NULL,
+    expires_at DATE DEFAULT NULL,
+    masked_name VARCHAR(120) NOT NULL DEFAULT '',
+    status VARCHAR(20) NOT NULL DEFAULT 'valid',
+    revoked_at DATETIME DEFAULT NULL,
+    revoked_reason VARCHAR(255) NOT NULL DEFAULT '',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tombstones_code (code),
+    KEY idx_tombstones_issued (issued_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS certificate_edits (

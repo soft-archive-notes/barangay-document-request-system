@@ -22,6 +22,10 @@ $settings = get_settings($pdo);
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     check_token();
     [$clean, $errors] = settings_validate_input($_POST);
+    $existingKey = verification_hmac_key($settings);
+    if (trim((string) ($clean["verification_hmac_key"] ?? "")) === "") {
+        $clean["verification_hmac_key"] = $existingKey !== "" ? $existingKey : bin2hex(random_bytes(32));
+    }
     $oldSignature = verification_signature_file_valid((string) ($settings["captain_signature_file"] ?? ""));
     $clean["captain_signature_file"] = $oldSignature;
     $newSignature = "";
@@ -275,8 +279,29 @@ page_top("Barangay Settings");
       <span class="hint-text">One date per line in YYYY-MM-DD format. Target dates skip these dates.</span>
     </label>
 
+    <h2 class="group-title" style="margin-top:22px;">Retention &amp; QR Validity</h2>
+    <p class="hint-text" style="margin:0 0 12px;">0 = keep forever / no expiry. Purging old records is done from <a href="retention.php">Data Retention</a> (admin only). Verification tombstones keep the minimal QR status (document type, masked name, dates) after old request details are purged.</p>
+    <div class="grid-2">
+      <label>
+        <span class="field-label">QR validity (days, 0 = never expires)</span>
+        <input type="number" name="verification_valid_days" min="0" max="3650" step="1" value="<?= h((string) ($settings["verification_valid_days"] ?? "0")) ?>">
+        <span class="hint-text">Counted from the certificate issue date.</span>
+      </label>
+      <label>
+        <span class="field-label">Request retention (days)</span>
+        <input type="number" name="request_retention_days" min="0" max="3650" step="1" value="<?= h((string) ($settings["request_retention_days"] ?? "0")) ?>">
+      </label>
+      <label>
+        <span class="field-label">Activity log retention (days)</span>
+        <input type="number" name="log_retention_days" min="0" max="3650" step="1" value="<?= h((string) ($settings["log_retention_days"] ?? "0")) ?>">
+      </label>
+      <label>
+        <span class="field-label">Verification tombstone retention (days)</span>
+        <input type="number" name="verification_retention_days" min="0" max="3650" step="1" value="<?= h((string) ($settings["verification_retention_days"] ?? "0")) ?>">
+      </label>
+    </div>
     <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature</h2>
-    <p class="hint-text" style="margin:0 0 12px;">Approved certificates get a verification code, the Punong Barangay signatory snapshot, and a document fingerprint. Scanning the certificate QR code opens <code>verify.php</code> and confirms the approved record.</p>
+    <p class="hint-text" style="margin:0 0 12px;">Approved certificates get a verification code, the Punong Barangay signatory snapshot, and a document fingerprint. Scanning the certificate QR code opens <code>verify.php</code> and shows only a minimal validity check (status, document type, masked name, issue date, expiry date).</p>
     <div class="check-card">
       <?php if ($signatureUrl !== ""): ?>
       <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">

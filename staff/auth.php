@@ -26,6 +26,7 @@ define("SESSION_ABSOLUTE_TIMEOUT", 43200);
 define("AUTH_DUMMY_PASSWORD_HASH", '$2y$12$n0Ko9H/39hNxzkB7EhLek.7YZZ5AyuV1tDlQ.vXNCdEqieDyFe4U6');
 
 require_once __DIR__ . "/../config/schema.php";
+require_once __DIR__ . "/../config/audit.php";
 
 function auth_clear_cookie(): void {
     if (!ini_get("session.use_cookies")) {
@@ -167,7 +168,9 @@ function make_log_table(PDO $pdo): void {
             username VARCHAR(50) NOT NULL,
             action VARCHAR(100) NOT NULL,
             request_number VARCHAR(32) NOT NULL DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            prev_hash CHAR(64) NOT NULL DEFAULT '',
+            entry_hash CHAR(64) NOT NULL DEFAULT ''
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     );
     $ready = true;
@@ -176,15 +179,70 @@ function make_log_table(PDO $pdo): void {
 function log_action(PDO $pdo, string $action, string $ref = "", ?string $actor = null, ?int $staffId = null): void {
     try {
         make_log_table($pdo);
-        $stmt = $pdo->prepare(
-            "INSERT INTO logs (staff_id, username, action, request_number) VALUES (?, ?, ?, ?)"
-        );
-        $stmt->execute([
-            $staffId ?? (int) ($_SESSION["staff_id"] ?? 0),
-            mb_substr($actor ?? (string) ($_SESSION["username"] ?? ""), 0, 50),
-            mb_substr($action, 0, 100),
-            mb_substr($ref, 0, 32)
-        ]);
+        $entry = [
+            "staff_id" => $staffId ?? (int) ($_SESSION["staff_id"] ?? 0),
+            "username" => mb_substr($actor ?? (string) ($_SESSION["username"] ?? ""), 0, 50),
+            "action" => mb_substr($action, 0, 100),
+            "request_number" => mb_substr($ref, 0, 32),
+        ];
+        if (audit_logs_hashed($pdo)) {
+            // Serialize chain appends so two concurrent requests cannot link
+            // to the same previous hash. Joins an outer transaction when the
+            // caller already opened one (e.g. certificate edit + log entry).
+            $ownTx = !$pdo->inTransaction();
+            if ($ownTx) {
+                $pdo->beginTransaction();
+            }
+            $insertedId = 0;
+            try {
+                $headStmt = $pdo->query("SELECT entry_hash FROM logs ORDER BY id DESC LIMIT 1 FOR UPDATE");
+                $lastHash = $headStmt->fetchColumn();
+                $prevHash = $lastHash === false ? "" : (string) $lastHash;
+                $entry["created_at"] = (string) $pdo->query("SELECT NOW()")->fetchColumn();
+                $stmt = $pdo->prepare(
+                    "INSERT INTO logs (staff_id, username, action, request_number, created_at, prev_hash, entry_hash)
+                     VALUES (?, ?, ?, ?, ?, ?, '')"
+                );
+                $stmt->execute([
+                    $entry["staff_id"],
+                    $entry["username"],
+                    $entry["action"],
+                    $entry["request_number"],
+                    $entry["created_at"],
+                    $prevHash,
+                ]);
+                $insertedId = (int) $pdo->lastInsertId();
+                $entry["id"] = $insertedId;
+                $entryHash = audit_entry_hash($entry, $prevHash);
+                $hashStmt = $pdo->prepare("UPDATE logs SET entry_hash = ? WHERE id = ?");
+                $hashStmt->execute([$entryHash, $insertedId]);
+                if ($ownTx) {
+                    $pdo->commit();
+                }
+            } catch (Throwable $e) {
+                if ($insertedId > 0) {
+                    try {
+                        $pdo->prepare("DELETE FROM logs WHERE id = ? AND entry_hash = ''")->execute([$insertedId]);
+                    } catch (Throwable $cleanupError) {
+                        error_log("Audit cleanup failed: " . $cleanupError->getMessage());
+                    }
+                }
+                if ($ownTx && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+        } else {
+            $stmt = $pdo->prepare(
+                "INSERT INTO logs (staff_id, username, action, request_number) VALUES (?, ?, ?, ?)"
+            );
+            $stmt->execute([
+                $entry["staff_id"],
+                $entry["username"],
+                $entry["action"],
+                $entry["request_number"],
+            ]);
+        }
     } catch (Throwable $e) {
         error_log("Activity log failed: " . $e->getMessage());
     }

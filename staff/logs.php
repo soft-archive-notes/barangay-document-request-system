@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/export.php";
+require_once __DIR__ . "/../config/settings.php";
 
 enforce_session_timeout($pdo);
 
@@ -58,7 +59,7 @@ if (($_GET["export"] ?? "") === "csv") {
     log_action($pdo, "exported activity log (" . count($rows) . " rows)");
     csv_send_headers("activity-" . date("Ymd-His") . ".csv");
     $out = fopen("php://output", "w");
-    csv_write_row($out, ["id", "created_at", "username", "action", "request_number"]);
+    csv_write_row($out, ["id", "created_at", "username", "action", "request_number", "prev_hash", "entry_hash"]);
     foreach ($rows as $row) {
         csv_write_row($out, [
             $row["id"] ?? "",
@@ -66,9 +67,38 @@ if (($_GET["export"] ?? "") === "csv") {
             $row["username"] ?? "",
             $row["action"] ?? "",
             $row["request_number"] ?? "",
+            $row["prev_hash"] ?? "",
+            $row["entry_hash"] ?? "",
         ]);
     }
     fclose($out);
+    exit;
+}
+
+$auditSettings = get_settings($pdo);
+$auditChain = audit_chain_verify($pdo, (string) ($auditSettings["audit_chain_anchor"] ?? ""));
+
+// Download the current chain head digest for off-site anchoring.
+if (($_GET["digest"] ?? "") === "1") {
+    log_action($pdo, "downloaded audit head digest");
+    $auditChain = audit_chain_verify($pdo, (string) ($auditSettings["audit_chain_anchor"] ?? ""));
+    $digest = [
+        "generated_at" => date("c"),
+        "chain_ok" => $auditChain["ok"] ? "yes" : "no",
+        "head_id" => (string) $auditChain["head_id"],
+        "head_hash" => $auditChain["head_hash"],
+        "hashed_rows" => (string) $auditChain["hashed"],
+        "legacy_rows" => (string) $auditChain["legacy"],
+        "trimmed_anchor_verified" => $auditChain["trimmed"] ? "yes" : "no",
+        "anchor_hash" => (string) ($auditSettings["audit_chain_anchor"] ?? ""),
+        "reason" => (string) $auditChain["reason"],
+    ];
+    header("Content-Type: text/plain; charset=UTF-8");
+    header("Content-Disposition: attachment; filename=\"audit-head-" . date("Ymd-His") . ".txt\"");
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    foreach ($digest as $key => $value) {
+        echo $key . "=" . $value . "\n";
+    }
     exit;
 }
 
@@ -116,6 +146,9 @@ page_top("Activity Log");
   .pager-btn.active { background: var(--accent); color: var(--on); border-color: var(--accent); }
   .count-note { font-size: 0.84rem; color: var(--label); margin: 0 0 8px; }
   .csv-note { font-size: 0.78rem; color: var(--label); margin-top: 10px; }
+  .chain-ok { color: #166534; }
+  .chain-bad { color: #b91c1c; }
+  .chain-hash { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft, #f1f5f1); border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem; overflow-wrap: anywhere; }
   .empty { text-align: center; color: var(--label); font-size: 0.9rem; padding: 10px 0; margin: 0; }
 </style>
 
@@ -128,6 +161,23 @@ page_top("Activity Log");
     <a class="nav-btn" href="<?= h($exportUrl) ?>" onclick="return confirm('CSV export may contain staff names and audit details. Store it securely. Continue?')">Export CSV (<?= $total <= 5000 ? $total : "first 5000" ?>)</a>
   <?php endif; ?>
 </div>
+
+<section class="group-card" aria-label="Audit chain integrity">
+  <h2 class="group-title">Tamper-evident Audit Chain</h2>
+  <?php if ($auditChain["ok"]): ?>
+    <p class="count-note chain-ok" style="font-weight:700;">Chain intact — <?= (int) $auditChain["hashed"] ?> hashed row(s), <?= (int) $auditChain["legacy"] ?> legacy row(s) before hashing began.</p>
+  <?php else: ?>
+    <p class="count-note chain-bad" style="font-weight:700;">Chain BROKEN<?= $auditChain["broken_id"] !== null ? " at row #" . (int) $auditChain["broken_id"] : "" ?> — <?= h($auditChain["reason"]) ?></p>
+  <?php endif; ?>
+  <?php if ($auditChain["head_hash"] !== ""): ?>
+    <p class="count-note" style="margin-bottom:4px;">Chain head: row #<?= (int) $auditChain["head_id"] ?><?= $auditChain["trimmed"] ? " (older rows trimmed by retention; anchor verified)" : "" ?></p>
+    <code class="chain-hash"><?= h($auditChain["head_hash"]) ?></code>
+  <?php elseif ($auditChain["ok"]): ?>
+    <p class="count-note">No hashed activity rows yet. New activity will start the chain automatically.</p>
+  <?php endif; ?>
+  <div style="margin-top:10px;"><a class="nav-btn" href="logs.php?digest=1">Download current head digest</a></div>
+  <p class="csv-note">Each new activity row stores the previous row's hash and its own SHA-256 hash over the row's id, staff, action, request reference, timestamp, previous hash, and its own hash. Editing or deleting a row inside the chain changes the hash verification result. Legacy rows created before hashing are reported as a prefix. <a href="retention.php">Data retention</a> can purge old rows while preserving the chain anchor. Save downloaded head digests off-site as an extra anchor.</p>
+</section>
 
 <section class="group-card">
   <h2 class="group-title">Filter Activity</h2>

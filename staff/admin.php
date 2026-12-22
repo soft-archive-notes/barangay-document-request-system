@@ -233,6 +233,7 @@ page_top("Admin");
 <div style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap;">
   <a class="nav-btn" href="dashboard.php">&larr; Back to requests</a>
   <a class="nav-btn" href="logs.php">Activity Log</a>
+  <a class="nav-btn" href="retention.php">Data Retention</a>
   <a class="nav-btn" href="settings.php">Barangay Settings</a>
   <a class="nav-btn" href="db-upgrade.php">Database Upgrade</a>
 </div>

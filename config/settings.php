@@ -41,6 +41,16 @@ function barangay_settings_defaults(): array {
         "office_workdays" => "1,2,3,4,5",
         // One YYYY-MM-DD holiday closure per line.
         "office_holidays" => "",
+        // QR verification expiry in days from the issue date (0 = never).
+        "verification_valid_days" => "0",
+        // Server-side HMAC key for signed QR links (auto-generated; 64 hex).
+        "verification_hmac_key" => "",
+        // Retention in days; 0 = keep forever.
+        "request_retention_days" => "0",
+        "log_retention_days" => "0",
+        "verification_retention_days" => "0",
+        // Internal: hash of the last audit row removed by a retention purge.
+        "audit_chain_anchor" => "",
     ];
 }
 
@@ -226,6 +236,29 @@ function settings_validate_input(array $input): array {
     }
     $clean["office_holidays"] = implode("\n", $holidays);
 
+    // Verification expiry + retention windows (days). 0 means disabled/never.
+    $dayLimits = [
+        "verification_valid_days" => [3650, "QR verification validity"],
+        "request_retention_days" => [3650, "Request retention"],
+        "log_retention_days" => [3650, "Activity log retention"],
+        "verification_retention_days" => [3650, "Verification tombstone retention"],
+    ];
+    foreach ($dayLimits as $key => [$max, $label]) {
+        $raw = trim((string) ($input[$key] ?? "0"));
+        if ($raw === "") {
+            $raw = "0";
+        }
+        if (!preg_match('/^\d{1,4}$/', $raw) || (int) $raw > $max) {
+            $errors[] = $label . " must be a whole number from 0 to " . $max . " days (0 = disabled).";
+            $raw = "0";
+        }
+        $clean[$key] = (string) (int) $raw;
+    }
+
+    // The QR signing key is generated and preserved server-side, never set
+    // from the settings form (rotating it would break already-printed QRs).
+    $clean["verification_hmac_key"] = "";
+
     return [$clean, $errors];
 }
 
@@ -256,16 +289,21 @@ function save_settings(PDO $pdo, array $clean, string $actor): void {
          VALUES (?, ?, ?)
          ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)"
     );
-    $pdo->beginTransaction();
+    $ownTx = !$pdo->inTransaction();
+    if ($ownTx) {
+        $pdo->beginTransaction();
+    }
     try {
         foreach ($defaults as $key => $_) {
             if (array_key_exists($key, $clean)) {
                 $stmt->execute([$key, (string) $clean[$key], $actor]);
             }
         }
-        $pdo->commit();
+        if ($ownTx) {
+            $pdo->commit();
+        }
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
+        if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         throw $e;

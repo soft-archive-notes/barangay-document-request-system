@@ -12,6 +12,7 @@ function db_table_columns(PDO $pdo, string $table): array {
         "rate_limits" => true,
         "barangay_settings" => true,
         "certificate_edits" => true,
+        "verification_tombstones" => true,
     ];
     if (!isset($allowed[$table])) {
         return [];

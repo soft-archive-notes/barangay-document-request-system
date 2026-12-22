@@ -8,21 +8,30 @@ Last updated: 2026-12-23
 - [x] Work split written: `WORK_BREAKDOWN.md` (tracks 0–3, owners, dependencies, decision queue; "Execution plan for `kilo-work`" added 2026-12-23).
 - [x] Admin database upgrade page built: `staff/db-upgrade.php` (commit `39ec011`), linked from `staff/admin.php`, documented in `docs/MIGRATION.md` ("Option B").
 - [x] Database migration **APPLIED**: ran `staff/db-upgrade.php` with `UPGRADE` confirmation on live InfinityFree DB; DB exported first for backup. `certificate_edits` table + all additive columns/indexes applied. Certificate QR verification and certificate editing are now usable.
-- [x] Phase 4 slice 1 (commit `86c1ada`, pushed to `origin/kilo-work`, **NOT deployed yet**):
+- [x] Phase 4 slice 1 (commits `86c1ada` + `5205d77`, pushed to `origin/kilo-work`; background deploy started 2026-12-23 but host became unreachable mid-upload — verify completion before calling it deployed):
   - [x] 1A consent moved to step 1 (+ step 3 reminder), versioned privacy notice setting shown on `privacy.php` and stored by `request_create()`.
   - [x] 1B per-document processing days + workdays + holidays; target release shown on success screen, `track.php`, claim stub, and dashboard (overdue pending highlighted); step-1 collapsible processing-times card + notice version label via new public `api/portal-info.php`.
   - [x] Survey link setting + button on success screen and Track result; `docs/SURVEY_PLAN.md`.
   - [x] `staff/edit-certificate.php` preview keeps posted values/reason; save error explains missing `certificate_edits` table.
 - [x] Baseline checks: `php -l` clean on all PHP; `php tests/unit.php` all checks pass; inline JS `node --check` pass.
 
+- [x] Phase 4 Group B core (S2 + S3) on branch `kilo-work-groupb` (based on `5205d77`, **not pushed/deployed yet**):
+  - [x] Audit hash chain (`config/audit.php`, `staff/auth.php`, `staff/logs.php`) with legacy prefix handling, head hash display, CSV hashes, retention anchor.
+  - [x] `requests.source` (`online`/`walk_in`) wired through `request_create()` and staff walk-in form.
+  - [x] Retention page (`staff/retention.php`) + settings + admin link; purges requests + edit history, logs prefix with anchor, tombstones, rate limits; writes minimal `verification_tombstones` before verified request purge.
+  - [x] Minimal-disclosure `verify.php` (Valid/Expired/Revoked/Replaced, masked name, dates, short fingerprint); admin QR revocation on dashboard; HMAC-signed QR links; expiry setting; tombstone fallback.
+  - [x] One migration bundle in `schema.sql`, `docs/MIGRATION.md`, `staff/db-upgrade.php`; unit tests for new helpers/settings.
+
 ## NOT DEPLOYED YET
-- [ ] Deploy `86c1ada` to the main site (no new schema needed; migration already applied).
+- [ ] Verify slice 1 (`5205d77`) deploy finished once InfinityFree is reachable (log: `/data/data/com.termux/files/usr/tmp/kilo/deploy-5205d77.log`).
 - [ ] Verify live: target release line (weekends/holidays), Track page, survey button, certificate edit preview + save.
+- [ ] Merge/fast-forward Group B to `kilo-work`, push, deploy, then run **Database Upgrade** and confirm all rows read Applied.
+- [ ] Verify live Group B: audit chain intact in Logs, submit online/walk-in source, test QR verify/expiry/revoke, preview retention counts (keep retention 0 until policy confirmed).
 
 ## Remaining work (see `WORK_BREAKDOWN.md`)
-1. Group B bundle (one migration, one deploy): audit hash chain, request source, retention/purge + tombstones, minimal-disclosure QR with expiry/revocation, fees/exemptions/OR.
-2. Analytics dashboard (`staff/reports.php`).
-3. Polish: white-label profile, backup page, daily release log, treasurer CSV.
+1. S5 fees/exemptions/OR fields + daily release log (needs fee schedule + exemption decisions).
+2. Analytics dashboard (`staff/reports.php`) using `source`.
+3. Polish: white-label profile, backup page, treasurer CSV.
 4. Capstone port (Track 2): accessibility → purpose chips → rejection templates → masked verify → anonymous UX metrics.
 5. Usability test + survey (30–50 respondents) → findings + fixes.
 
@@ -33,11 +42,13 @@ Open decisions needed: retention periods; QR expiry days; fee schedule/exemption
 - `staff`: `status`, `session_version`, `must_change_password`,
   `last_login_at`, `password_changed_at`
 - `requests`: `remarks`, `processed_by`, `processed_at`, `consent_given_at`,
-  `privacy_notice_version`, `verification_code`, `captain_signatory`,
-  `captain_signature_file`, `cert_document_hash`, plus unique index
+  `privacy_notice_version`, `source`, `verification_code`, `captain_signatory`,
+  `captain_signature_file`, `cert_document_hash`, `verification_expires_at`,
+  `verification_revoked_at`, `verification_revoked_reason`, plus unique index
   `uq_requests_verification`
-- tables: `barangay_settings`, `certificate_edits`, `office_status`, `logs`,
-  `rate_limits`
+- `logs`: `prev_hash`, `entry_hash`
+- tables: `barangay_settings`, `certificate_edits`, `verification_tombstones`,
+  `office_status`, `logs`, `rate_limits`
 
 Nothing is dropped, renamed, or truncated. Re-running is safe: applied items are
 skipped, and a duplicate-column/key error is treated as "already present".
@@ -62,6 +73,20 @@ DONE on `kilo-work` (pushed, NOT deployed):
 - [x] Checks: `php -l` clean, `php tests/unit.php` pass, inline JS `node --check` pass.
 
 NEXT:
-1. User go-ahead to deploy `kilo-work` (no new schema required; Database Upgrade already applied on live DB).
-2. Verify live: target release line, Track page, survey button, certificate edit preview + save.
-3. Then S2/S3 (Group B migration bundle) on `kilo-work`, then capstone port (Track 2).
+1. Finish/verify `5205d77` deploy when host returns; verify live target release line, Track page, survey button, certificate edit preview + save.
+2. Fast-forward Group B (`kilo-work-groupb` → `kilo-work`), push, deploy when host stable, run Database Upgrade, verify audit chain/retention/QR.
+3. S5 fees/OR after decisions; S4 analytics; then capstone port (Track 2).
+
+## 2026-12-23 — Phase 4 Group B core (S2 + S3) implemented on worktree branch
+
+DONE on `kilo-work-groupb` (not pushed/deployed; never touched main working tree while `5205d77` deploy ran):
+- [x] Audit hash chain: `config/audit.php`, `log_action()` chain append with transaction/lock, legacy prefix + retention anchor verification, Logs page status/head hash/CSV hashes.
+- [x] Source column `online`/`walk_in`.
+- [x] Retention: `staff/retention.php` + settings + admin link; requests + certificate_edits, logs prefix + anchor, tombstones, rate limits; tombstone guard before verified request purge.
+- [x] Minimal QR: masked verify page with Valid/Expired/Revoked/Replaced; HMAC-signed QR; expiry setting; admin revoke with reason; tombstone fallback after purge.
+- [x] Migration bundle updated together: `schema.sql`, `docs/MIGRATION.md`, `staff/db-upgrade.php`.
+- [x] Checks: all PHP lint clean, `php tests/unit.php` all pass, `git diff --check` clean.
+
+BLOCKED/NOTES:
+- Background deploy of `5205d77` stalled because InfinityFree host became unreachable during upload (index/privacy transferred; track retrying). Check deploy log and host reachability before retrying; do not edit `deploy.sh` mid-run.
+- Live DB has NOT been upgraded for Group B yet; fees/OR deferred to S5 pending decisions.

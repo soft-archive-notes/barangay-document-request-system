@@ -8,6 +8,7 @@ require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/verification.php";
 require __DIR__ . "/../config/requests.php";
 require __DIR__ . "/../config/processing.php";
+require __DIR__ . "/../config/audit.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -117,6 +118,20 @@ $settingsProcOk = settings_validate_input(array_merge($settingsInput, [
 check("settings accept processing days, workdays, holidays", $settingsProcOk[1] === [] && $settingsProcOk[0]["processing_days_clearance"] === "0" && $settingsProcOk[0]["office_holidays"] === "2026-12-25\n2026-12-30");
 $settingsHolidayBad = settings_validate_input(array_merge($settingsInput, ["office_holidays" => "Dec 25"]));
 check("settings reject invalid holiday date", $settingsHolidayBad[1] !== []);
+check("settings default QR validity and retention to 0 days", $cleanSettings["verification_valid_days"] === "0" && $cleanSettings["request_retention_days"] === "0" && $cleanSettings["log_retention_days"] === "0" && $cleanSettings["verification_retention_days"] === "0");
+$settingsGroupBOk = settings_validate_input(array_merge($settingsInput, [
+    "verification_valid_days" => "180",
+    "request_retention_days" => "365",
+    "log_retention_days" => "730",
+    "verification_retention_days" => "3650",
+    "verification_hmac_key" => str_repeat("a", 64),
+]));
+check("settings accept valid QR validity and retention windows", $settingsGroupBOk[1] === [] && $settingsGroupBOk[0]["verification_valid_days"] === "180" && $settingsGroupBOk[0]["log_retention_days"] === "730");
+check("settings ignore posted QR signing key", $settingsGroupBOk[0]["verification_hmac_key"] === "");
+$settingsRetentionBad = settings_validate_input(array_merge($settingsInput, ["request_retention_days" => "4000"]));
+check("settings reject retention over 3650 days", $settingsRetentionBad[1] !== []);
+$settingsRetentionNeg = settings_validate_input(array_merge($settingsInput, ["log_retention_days" => "-5"]));
+check("settings reject negative retention days", $settingsRetentionNeg[1] !== []);
 
 // Document verification helpers (pure, no database needed).
 $codeA = verification_nonce_code();
@@ -156,6 +171,32 @@ $_SERVER["HTTPS"] = "on";
 check("base URL falls back to HTTPS request host", verification_base_url(["app_base_url" => ""]) === "https://fallback.example");
 check("signature filename pattern accepts generated names", verification_signature_file_valid("captain-0123456789abcdef.png") === "captain-0123456789abcdef.png");
 check("signature filename pattern rejects traversal and scripts", verification_signature_file_valid("../captain-0123456789abcdef.png") === "" && verification_signature_file_valid("captain-0123456789abcdef.php") === "");
+$hmacKey = str_repeat("ab", 32);
+check("HMAC key accepts 64 hex chars only", verification_hmac_key(["verification_hmac_key" => $hmacKey]) === $hmacKey && verification_hmac_key(["verification_hmac_key" => "short"]) === "");
+$sig = verification_signature($codeA, $hmacKey);
+check("QR signature is 64 hex HMAC", (bool) preg_match('/^[a-f0-9]{64}$/', $sig));
+check("QR signature verifies with matching key", verification_signature_ok($codeA, $sig, $hmacKey));
+check("QR signature rejects tampered signature or wrong key", !verification_signature_ok($codeA, str_repeat("0", 64), $hmacKey) && !verification_signature_ok($codeA, $sig, str_repeat("cd", 32)));
+check("legacy unsigned QR link without signature stays valid", verification_signature_ok($codeA, "", $hmacKey) && verification_signature_ok($codeA, "", ""));
+$signedUrl = verification_signed_public_url("https://barangay.example/", $codeA, ["verification_hmac_key" => $hmacKey]);
+check("signed QR URL adds HMAC signature", str_starts_with($signedUrl, $verifyUrl . "&sig=") && str_contains($signedUrl, $sig));
+check("unsigned QR URL stays unsigned without key", verification_signed_public_url("https://barangay.example/", $codeA, ["verification_hmac_key" => ""]) === $verifyUrl);
+check("verification masks holder name", verification_mask_name("Juan", "Dela Cruz") === "J. Dela Cruz" && verification_mask_name("Maria", "") === "M." && verification_mask_name("", "Santos") === "Santos");
+$expiry = verification_expiry_date("2026-12-20 09:30:00", 30);
+check("verification expiry counts days from issue date", $expiry === "2027-01-19");
+check("verification expiry is null when disabled or zero date", verification_expiry_date("2026-12-20 09:30:00", 0) === null && verification_expiry_date("0000-00-00 00:00:00", 30) === null);
+check("verification status valid before expiry", verification_status_from_row(["verification_expires_at" => "2027-01-19"], false, "2027-01-19") === "valid");
+check("verification status expired after expiry", verification_status_from_row(["verification_expires_at" => "2026-12-31"], false, "2027-01-01") === "expired");
+check("verification status revoked overrides expiry", verification_status_from_row(["verification_expires_at" => "2026-12-31", "verification_revoked_at" => "2026-12-21 10:00:00"], false, "2027-01-01") === "revoked");
+check("verification status replaced overrides revoked", verification_status_from_row(["verification_revoked_at" => "2026-12-21 10:00:00"], true, "2027-01-01") === "replaced");
+
+// Audit hash chain helpers (pure, no database needed).
+$auditEntry = ["staff_id" => 1, "username" => "admin", "action" => "approved", "request_number" => "IND-20261220-ABC123", "created_at" => "2026-12-20 09:30:00"];
+$auditHashA = audit_entry_hash($auditEntry, "");
+$auditHashB = audit_entry_hash($auditEntry, "");
+check("audit entry hash is 64 hex and deterministic", (bool) preg_match('/^[a-f0-9]{64}$/', $auditHashA) && $auditHashA === $auditHashB);
+check("audit entry hash links previous hash", audit_entry_hash($auditEntry, $auditHashA) !== $auditHashA);
+check("audit entry hash changes with content", audit_entry_hash(array_merge($auditEntry, ["action" => "rejected"]), "") !== $auditHashA);
 $settingsUrlOk = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "https://barangay.example/"]));
 check("settings accept https site URL and strip trailing slash", $settingsUrlOk[1] === [] && $settingsUrlOk[0]["app_base_url"] === "https://barangay.example");
 $settingsUrlHttp = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "http://barangay.example"]));

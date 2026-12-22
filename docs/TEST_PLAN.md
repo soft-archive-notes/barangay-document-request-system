@@ -105,12 +105,12 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 59 | Settings site URL validation | Try `http://...`, invalid URL, or URL containing credentials/query | Rejected with "valid https:// address"; other settings unchanged |
 | 60 | Approval issues verification fields | Submit a new request; approve in dashboard | Row has 64-char lowercase hex `verification_code`, `captain_signatory` equal to current Punong Barangay name, 64-char hex `cert_document_hash`; pending/rejected rows have none |
 | 61 | Certificate QR block | Open approved certificate | Shows "DIGITALLY VERIFIED E-COPY", QR canvas, verification URL with configured `app_base_url`, short fingerprint, Punong Barangay name; `assets/vendor/qrcode.min.js` loaded locally |
-| 62 | Scan QR (phone) | Print/save certificate as PDF, scan QR with phone on HTTPS | Opens `https://<official-site>/verify.php?code=...` and shows "Verified Digital Copy", approved title, reference, holder name, purpose, approval date, signatory "Punong Barangay", short + full fingerprint |
-| 63 | Fingerprint match | Compare certificate short fingerprint/full URL text with verification page | Short fingerprint on page matches certificate; full URL uses official domain (not request Host spoof) |
+| 62 | Scan QR (phone) | Print/save certificate as PDF, scan QR with phone on HTTPS | Opens `https://<official-site>/verify.php?code=...&sig=...` (newer codes) and shows "Valid certificate", approved title, masked holder name (e.g. `J. Dela Cruz`), date issued, valid-until (or "No expiry"), and short fingerprint; no reference, purpose, full name, or signatory |
+| 63 | Fingerprint match | Compare certificate short fingerprint with verification page | Short fingerprint on page matches certificate when valid; full URL uses official domain (not request Host spoof); tampering with `sig` yields generic Not verified page |
 | 64 | Signatory snapshot | Approve request A as Captain A; change settings to Captain B; reload certificate A and verification page; approve request B | A still shows Captain A; B shows Captain B; codes differ |
 | 65 | Generic not-found cases | Open `verify.php` with no code, malformed/short code, unknown 64-hex code, or code of a pending/rejected request (none issued) | All show the same "No matching approved certificate found." page; no reference/name/personal data; no indication whether a record exists. Uppercase paste of a valid code is normalized and still verifies. |
 | 66 | Tampered certificate | Edit/alter a saved certificate's name, purpose, date, or fingerprint and compare to verification page | Verification page still shows the true record; altered data does not match the page/fingerprint; holder/employer should reject mismatch |
-| 67 | Privacy on verification page | Inspect page source/response for a valid code | No address, birthdate, sex, contact numbers, or staff username; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex |
+| 67 | Privacy on verification page | Inspect page source/response for a valid code | No full name, reference, purpose, address, birthdate, sex, contact numbers, signatory, or staff username; masked name only; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, meta robots noindex |
 | 68 | Verification escaping | Submit/approve request with `<script>` in name/purpose; verify | Script tags are escaped on certificate and `verify.php`; no alert/execution |
 | 69 | Other document types | Approve and verify a non-clearance document from the full system | Verification page shows its matching title (e.g., Certificate of Indigency); pending/rejected never verify |
 | 70 | Legacy approved rows | On staging with an approved row that has null verification fields, open its certificate after migration | Verification code/signatory/hash are generated and saved once; certificate shows QR; verification page works; re-opening keeps the same code/fingerprint |
@@ -121,6 +121,21 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 75 | Watermark on verification | With watermark enabled, verify an approved request; then disable with confirmation and re-verify | Enabled: "SAMPLE - NOT VALID" notice appears on verification page and certificate mark present. Disabled: both absent |
 | 76 | Old-schema tolerance (staging) | Run new code before applying new migration columns: submit/approve/open certificate/verify/save settings | Certificate renders without QR block; `verify.php` returns generic not-found; approval still works; no fatal errors; apply migration afterward for full verification |
 | 77 | Signature preservation on deploy | Upload signature on server, then run FTP dry-run/deploy or File Manager overwrite with clean zip | `staff/signatures/` and signature file remain; local uploads are not pushed by `deploy.sh` |
+
+## Group B checks — audit chain, retention, minimal QR (apply migration first)
+
+| # | Test | Steps | Expected |
+|---|---|---|---|
+| 78 | Audit chain starts | After migration, perform a staff action (e.g., open certificate/logout) then open Activity Log | Chain shows intact; hashed row count includes new action; head hash displayed; legacy rows shown as prefix; new row has non-empty `prev_hash`/`entry_hash` |
+| 79 | Audit tamper detection | On staging, change one character of a hashed log row's `action` or delete a middle row directly in DB; reload Activity Log | Chain shows BROKEN with broken row id/reason; restore DB afterward |
+| 80 | Audit head digest | Click "Download current head digest" | Downloads text file with chain_ok=yes, head_id/head_hash matching page, counts, anchor fields; action logged |
+| 81 | Request source | Submit one request online and one via staff "+ New walk-in request" | New rows have `source` = `online` and `walk_in`; old rows default `online` |
+| 82 | QR expiry | Set QR validity days to 1 in settings; approve/edit a request to issue a code; set its `verification_expires_at` to yesterday on staging DB (or test helper) and open verify page | Verify page shows Expired with bilingual guidance; audit/print still works |
+| 83 | QR revocation | As admin, open an approved request, enter revoke reason, revoke QR; verify page; retry revoke | Verify shows Revoked; second revoke rejected as already revoked; activity log records revocation; non-admin cannot revoke |
+| 84 | Replaced QR | Edit an approved certificate to force a new code; open old QR and new QR | Old QR shows Replaced / Outdated; new QR shows Valid; short fingerprint hidden on replaced page |
+| 85 | Retention preview/purge | Set retention windows on staging with old test rows and backup; open Data Retention; type wrong confirmation, then PURGE | Preview shows counts/cutoffs; wrong confirmation refuses; PURGE deletes in chunks and logs; verified request purge leaves tombstone; old QR shows correct status from tombstone; chain remains intact using anchor |
+| 86 | Retention safety guard | On a schema without `verification_tombstones`, attempt to purge verified requests | Blocked with message to run Database Upgrade first; no verified request deleted |
+| 87 | Settings key preservation | Save Barangay Settings after QR signing key exists | QR signing key preserved (not rotated/displayed); previously printed signed QR links still verify; manually posting a `verification_hmac_key` field does not change key |
 
 ## Sign-off
 

@@ -45,7 +45,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     [$data, $errors] = request_validate($_POST, true);
     if (!$errors) {
         try {
-            $created = request_create($pdo, $data);
+            $created = request_create($pdo, $data, "walk_in");
             log_action($pdo, "assisted request", $created["reference"]);
             header("Location: claim-stub.php?id=" . $created["id"] . "&created=1");
             exit;

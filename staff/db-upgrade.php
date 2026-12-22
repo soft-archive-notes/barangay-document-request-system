@@ -62,6 +62,11 @@ function upgrade_steps(): array
          "label" => "Requests: privacy notice version",
          "sql" => "ALTER TABLE `requests` ADD COLUMN `privacy_notice_version` VARCHAR(20) NOT NULL DEFAULT ''"],
 
+        // Request source (online vs walk-in) for the impact report.
+        ["kind" => "column", "table" => "requests", "name" => "source",
+         "label" => "Requests: online / walk-in source",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'online'"],
+
         // Digital certificate verification.
         ["kind" => "column", "table" => "requests", "name" => "verification_code",
          "label" => "Requests: QR verification code",
@@ -75,9 +80,26 @@ function upgrade_steps(): array
         ["kind" => "column", "table" => "requests", "name" => "cert_document_hash",
          "label" => "Requests: certificate fingerprint",
          "sql" => "ALTER TABLE `requests` ADD COLUMN `cert_document_hash` CHAR(64) DEFAULT NULL"],
+        ["kind" => "column", "table" => "requests", "name" => "verification_expires_at",
+         "label" => "Requests: QR verification expiry date",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `verification_expires_at` DATE DEFAULT NULL"],
+        ["kind" => "column", "table" => "requests", "name" => "verification_revoked_at",
+         "label" => "Requests: QR revocation time",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `verification_revoked_at` DATETIME DEFAULT NULL"],
+        ["kind" => "column", "table" => "requests", "name" => "verification_revoked_reason",
+         "label" => "Requests: QR revocation reason",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `verification_revoked_reason` VARCHAR(255) NOT NULL DEFAULT ''"],
         ["kind" => "index", "table" => "requests", "name" => "uq_requests_verification",
          "label" => "Requests: unique index on verification code",
          "sql" => "ALTER TABLE `requests` ADD UNIQUE KEY `uq_requests_verification` (`verification_code`)"],
+
+        // Tamper-evident activity log chain.
+        ["kind" => "column", "table" => "logs", "name" => "prev_hash",
+         "label" => "Logs: previous entry hash",
+         "sql" => "ALTER TABLE `logs` ADD COLUMN `prev_hash` CHAR(64) NOT NULL DEFAULT ''"],
+        ["kind" => "column", "table" => "logs", "name" => "entry_hash",
+         "label" => "Logs: entry hash",
+         "sql" => "ALTER TABLE `logs` ADD COLUMN `entry_hash` CHAR(64) NOT NULL DEFAULT ''"],
 
         // Tables.
         ["kind" => "table", "table" => "barangay_settings", "name" => "barangay_settings",
@@ -123,8 +145,27 @@ function upgrade_steps(): array
             action VARCHAR(100) NOT NULL,
             request_number VARCHAR(32) NOT NULL DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            prev_hash CHAR(64) NOT NULL DEFAULT '',
+            entry_hash CHAR(64) NOT NULL DEFAULT '',
             KEY idx_logs_created (created_at),
             KEY idx_logs_staff (staff_id)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"],
+        ["kind" => "table", "table" => "verification_tombstones", "name" => "verification_tombstones",
+         "label" => "Table: verification tombstones (minimal QR record after purge)",
+         "sql" => "CREATE TABLE IF NOT EXISTS `verification_tombstones` (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            code CHAR(64) NOT NULL,
+            request_number VARCHAR(32) NOT NULL DEFAULT '',
+            document_type VARCHAR(30) NOT NULL DEFAULT '',
+            issued_at DATETIME DEFAULT NULL,
+            expires_at DATE DEFAULT NULL,
+            masked_name VARCHAR(120) NOT NULL DEFAULT '',
+            status VARCHAR(20) NOT NULL DEFAULT 'valid',
+            revoked_at DATETIME DEFAULT NULL,
+            revoked_reason VARCHAR(255) NOT NULL DEFAULT '',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_tombstones_code (code),
+            KEY idx_tombstones_issued (issued_at)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"],
         ["kind" => "table", "table" => "rate_limits", "name" => "rate_limits",
          "label" => "Table: request rate limiting",

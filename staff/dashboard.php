@@ -164,6 +164,48 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
+    if ($action === "revoke_qr") {
+        if ($role !== "admin") {
+            http_response_code(403);
+            exit("Admins only.");
+        }
+        $requestId = (int) ($_POST["id"] ?? 0);
+        $reason = trim((string) ($_POST["revoke_reason"] ?? ""));
+        if ($reason === "") {
+            $error = "A reason is required to revoke a QR code.";
+        } elseif (mb_strlen($reason) > 255) {
+            $error = "Revocation reason must be 255 characters or fewer.";
+        } elseif (!verification_columns_extended($pdo)) {
+            $error = "Run Database Upgrade to enable QR revocation.";
+        } else {
+            try {
+                $stmt = $pdo->prepare(
+                    "SELECT * FROM requests WHERE id = ? AND status = 'approved' LIMIT 1"
+                );
+                $stmt->execute([$requestId]);
+                $rev = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$rev || !verification_code_is_valid((string) ($rev["verification_code"] ?? ""))) {
+                    $error = "Only approved requests with a QR code can be revoked.";
+                } elseif (trim((string) ($rev["verification_revoked_at"] ?? "")) !== "") {
+                    $error = "This QR code is already revoked.";
+                } else {
+                    $upd = $pdo->prepare(
+                        "UPDATE requests SET verification_revoked_at = NOW(), verification_revoked_reason = ? WHERE id = ?"
+                    );
+                    $upd->execute([$reason, $requestId]);
+                    verification_tombstone_mark($pdo, (string) $rev["verification_code"], "revoked", $reason, $rev);
+                    $revRef = (string) ($rev["request_number"] ?? "");
+                    log_action($pdo, "revoked QR code", $revRef);
+                    header("Location: dashboard.php?ref=" . rawurlencode($ref !== "" ? $ref : $revRef));
+                    exit;
+                }
+            } catch (Throwable $e) {
+                error_log("QR revoke failed: " . $e->getMessage());
+                $error = "Could not revoke the QR code. Please try again.";
+            }
+        }
+    }
+
     $statuses = ["approve" => "approved", "reject" => "rejected"];
 
     if (isset($statuses[$action])) {
@@ -656,6 +698,30 @@ if (!$requests) {
         if ($status === "approved") {
             echo '<a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>';
             echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
+            if ($role === "admin" && verification_columns_extended($pdo)
+                && verification_code_is_valid((string) ($r["verification_code"] ?? ""))) {
+                $revokedAt = trim((string) ($r["verification_revoked_at"] ?? ""));
+                if ($revokedAt !== "") {
+                    echo '<div class="req-remarks" style="border-color:var(--bad-line);"><strong>QR revoked:</strong> '
+                        . h($revokedAt) . (trim((string) ($r["verification_revoked_reason"] ?? "")) !== ""
+                            ? ' — ' . h((string) $r["verification_revoked_reason"]) : '') . '</div>';
+                } else {
+                    echo '<details style="margin-top:10px;">
+                        <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--bad);">Revoke QR code</summary>
+                        <form method="post" style="margin-top:8px;" onsubmit="return confirm(\'Revoke this certificate QR code? It will show Revoked on verify.php.\')">
+                          <input type="hidden" name="token" value="' . $token . '">
+                          <input type="hidden" name="action" value="revoke_qr">
+                          <input type="hidden" name="id" value="' . (int) $r["id"] . '">
+                          <input type="hidden" name="ref" value="' . h($ref) . '">
+                          <label style="display:block; margin-bottom:6px;">
+                            <span class="field-label">Reason for revoking</span>
+                            <input type="text" name="revoke_reason" maxlength="255" required class="req-remark-field" placeholder="e.g., Issued in error or reported lost">
+                          </label>
+                          <button class="reject" style="padding:7px 12px;border-radius:8px;border:0;font-weight:700;cursor:pointer;">Revoke QR</button>
+                        </form>
+                      </details>';
+                }
+            }
         }
 
         echo '<a class="btn-outline" href="claim-stub.php?id=' . (int) $r["id"] . '">Print claim stub</a>';

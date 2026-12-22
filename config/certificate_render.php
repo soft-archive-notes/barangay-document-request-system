@@ -27,7 +27,7 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
     $documentHash = trim((string) ($r["cert_document_hash"] ?? ""));
     $hasVerification = (bool) preg_match('/^[a-f0-9]{64}$/', $verificationCode)
         && (bool) preg_match('/^[a-f0-9]{64}$/', $documentHash);
-    $verifyUrl = $hasVerification ? verification_public_url(verification_base_url($settings), $verificationCode) : "";
+    $verifyUrl = $hasVerification ? verification_signed_public_url(verification_base_url($settings), $verificationCode, $settings) : "";
     $fingerprintShort = $hasVerification ? verification_fingerprint_short($documentHash) : "";
 
     $members   = setting_lines((string) ($settings["council_members"] ?? ""));

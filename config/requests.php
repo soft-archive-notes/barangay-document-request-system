@@ -110,7 +110,7 @@ function request_validate(array $input, bool $requireConsent = true): array {
  * Insert a validated request and return ["id" => int, "reference" => string].
  * Throws on database errors so callers can roll back / report.
  */
-function request_create(PDO $pdo, array $data): array {
+function request_create(PDO $pdo, array $data, string $source = "online"): array {
     $privacyVersion = "1.0";
     try {
         $configured = trim((string) (get_settings($pdo)["privacy_notice_version"] ?? ""));
@@ -120,35 +120,37 @@ function request_create(PDO $pdo, array $data): array {
     } catch (Throwable $e) {
         error_log("Privacy notice version lookup failed: " . $e->getMessage());
     }
+    $source = $source === "walk_in" ? "walk_in" : "online";
 
     $pdo->beginTransaction();
     try {
-        // The consent columns come from the migration, so fall back to the
-        // original column list until it has been applied.
+        // Optional columns come from migrations, so include each only when it
+        // exists (rolling deployment safety).
+        $cols = [
+            "first_name", "middle_name", "last_name", "sex", "birthdate",
+            "address", "document_type", "purpose", "details",
+        ];
+        $holders = ["?", "?", "?", "?", "?", "?", "?", "?", "?"];
+        $params = [
+            $data["first"], $data["middle"], $data["last"], $data["sex"], $data["birthdate"],
+            $data["address"], $data["document_type"], $data["purpose"], $data["details"],
+        ];
         if (
             db_has_column($pdo, "requests", "consent_given_at")
             && db_has_column($pdo, "requests", "privacy_notice_version")
         ) {
-            $sql = "INSERT INTO requests
-                (first_name, middle_name, last_name, sex, birthdate,
-                 address, document_type, purpose, details,
-                 consent_given_at, privacy_notice_version)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)";
-            $params = [
-                $data["first"], $data["middle"], $data["last"], $data["sex"], $data["birthdate"],
-                $data["address"], $data["document_type"], $data["purpose"], $data["details"],
-                $privacyVersion,
-            ];
-        } else {
-            $sql = "INSERT INTO requests
-                (first_name, middle_name, last_name, sex, birthdate,
-                 address, document_type, purpose, details)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            $params = [
-                $data["first"], $data["middle"], $data["last"], $data["sex"], $data["birthdate"],
-                $data["address"], $data["document_type"], $data["purpose"], $data["details"],
-            ];
+            $cols[] = "consent_given_at";
+            $holders[] = "NOW()";
+            $cols[] = "privacy_notice_version";
+            $holders[] = "?";
+            $params[] = $privacyVersion;
         }
+        if (db_has_column($pdo, "requests", "source")) {
+            $cols[] = "source";
+            $holders[] = "?";
+            $params[] = $source;
+        }
+        $sql = "INSERT INTO requests (" . implode(", ", $cols) . ") VALUES (" . implode(", ", $holders) . ")";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);

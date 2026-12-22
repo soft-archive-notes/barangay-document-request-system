@@ -1,7 +1,9 @@
 <?php
 // Public verification page for certificates issued by the barangay system.
-// The QR code on a certificate opens this page with a 256-bit random code.
-// It only shows details when the code belongs to an approved request.
+// The QR code on a certificate opens this page with a 256-bit random code
+// (newer codes also carry an HMAC signature). It shows only minimal,
+// privacy-safe status: Valid / Expired / Revoked / Replaced, document type,
+// masked name, issue date, expiry date, and the short fingerprint.
 date_default_timezone_set("Asia/Manila");
 
 header("Content-Type: text/html; charset=UTF-8");
@@ -19,13 +21,30 @@ function vh(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
 }
 
+function vdate(?string $stamp, string $format = "F j, Y"): string {
+    $stamp = trim((string) $stamp);
+    if ($stamp === "" || strpos($stamp, "0000-00-00") === 0) {
+        return "";
+    }
+    try {
+        return (new DateTime($stamp, new DateTimeZone("Asia/Manila")))->format($format);
+    } catch (Throwable $e) {
+        return $stamp;
+    }
+}
+
 $code = strtolower(trim((string) ($_GET["code"] ?? "")));
 if (strlen($code) > 80) {
     $code = "";
 }
+$sig = strtolower(trim((string) ($_GET["sig"] ?? "")));
+if (strlen($sig) > 80) {
+    $sig = "";
+}
 
 $tooMany = false;
 $result = null;
+$tombstone = null;
 $settings = [];
 
 try {
@@ -35,13 +54,15 @@ try {
 }
 $barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay";
 $watermarkEnabled = ($settings["watermark_enabled"] ?? "1") === "1";
+$hmacKey = verification_hmac_key($settings);
 
 if (rl_too_many($pdo, "verify_ip", rl_ip(), 60, 600)) {
     $tooMany = true;
     http_response_code(429);
 } else {
     rl_hit($pdo, "verify_ip", rl_ip());
-    if (verification_code_is_valid($code) && verification_columns_ready($pdo)) {
+    $codeOk = verification_code_is_valid($code) && verification_signature_ok($code, $sig, $hmacKey);
+    if ($codeOk && verification_columns_ready($pdo)) {
         try {
             $stmt = $pdo->prepare(
                 "SELECT * FROM requests WHERE verification_code = ? AND status = 'approved' LIMIT 1"
@@ -87,46 +108,72 @@ if (rl_too_many($pdo, "verify_ip", rl_ip(), 60, 600)) {
             }
         }
     }
-}
-
-$title = $result ? verification_document_title((string) ($result["document_type"] ?? "")) : "";
-$holder = "";
-$purpose = "";
-$approvedText = "";
-$fingerprint = "";
-$fingerprintShort = "";
-$signatory = "";
-if ($result) {
-    $holder = mb_strtoupper(implode(" ", array_filter([
-        (string) ($result["first_name"] ?? ""),
-        preg_match('/^(n[\/.]?a\.?|none|no middle name|wala|[-.]+)$/i', trim((string) ($result["middle_name"] ?? "")))
-            ? ""
-            : (string) ($result["middle_name"] ?? ""),
-        (string) ($result["last_name"] ?? ""),
-    ])), "UTF-8");
-    $purpose = trim((string) ($result["purpose"] ?? ""));
-    $details = trim((string) ($result["details"] ?? ""));
-    if (strcasecmp($purpose, "Other") === 0 && $details !== "") {
-        $purpose = $details;
-    }
-    $stamp = trim((string) ($result["processed_at"] ?? ""));
-    if ($stamp === "") {
-        $stamp = trim((string) ($result["created_at"] ?? ""));
-    }
-    if ($stamp !== "") {
+    // Purged requests leave a minimal tombstone so old QR codes still show
+    // Expired / Revoked / Valid instead of a generic failure.
+    if ($codeOk && !$result && verification_tombstones_ready($pdo)) {
         try {
-            $approvedText = (new DateTime($stamp))->format("F j, Y g:i A");
+            $stmt = $pdo->prepare("SELECT * FROM verification_tombstones WHERE code = ? LIMIT 1");
+            $stmt->execute([$code]);
+            $tomb = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($tomb) {
+                $tombstone = $tomb;
+            }
         } catch (Throwable $e) {
-            $approvedText = $stamp;
+            error_log("Verification tombstone lookup failed: " . $e->getMessage());
         }
     }
-    $fingerprint = trim((string) ($result["cert_document_hash"] ?? ""));
-    $fingerprintShort = verification_fingerprint_short($fingerprint);
-    $signatory = trim((string) ($result["captain_signatory"] ?? ""));
-    if ($signatory === "") {
-        $signatory = trim((string) ($settings["captain_name"] ?? ""));
-    }
 }
+
+$state = "";
+$title = "";
+$maskedName = "";
+$issuedText = "";
+$expiryText = "";
+$fingerprintShort = "";
+$replacedAtText = "";
+$archiveNote = false;
+
+if ($result) {
+    $state = verification_status_from_row($result, !empty($result["_replaced"]));
+    $title = verification_document_title((string) ($result["document_type"] ?? ""));
+    $maskedName = verification_mask_name((string) ($result["first_name"] ?? ""), (string) ($result["last_name"] ?? ""));
+    $stamp = trim((string) ($result["processed_at"] ?? ""));
+    if ($stamp === "" || strpos($stamp, "0000-00-00") === 0) {
+        $stamp = trim((string) ($result["created_at"] ?? ""));
+    }
+    $issuedText = vdate($stamp);
+    $expiryText = vdate((string) ($result["verification_expires_at"] ?? ""));
+    $hash = trim((string) ($result["cert_document_hash"] ?? ""));
+    if (preg_match('/^[a-f0-9]{64}$/', $hash)) {
+        $fingerprintShort = verification_fingerprint_short($hash);
+    }
+    if (!empty($result["_replaced"]) && !empty($result["replaced_at"])) {
+        $replacedAtText = vdate((string) $result["replaced_at"]);
+    }
+} elseif ($tombstone) {
+    $archiveNote = true;
+    $tombStatus = (string) ($tombstone["status"] ?? "valid");
+    if (in_array($tombStatus, ["revoked", "replaced", "expired"], true)) {
+        $state = $tombStatus;
+    } else {
+        $state = verification_status_from_row([
+            "verification_revoked_at" => $tombstone["revoked_at"] ?? "",
+            "verification_expires_at" => $tombstone["expires_at"] ?? "",
+        ]);
+    }
+    $title = verification_document_title((string) ($tombstone["document_type"] ?? ""));
+    $maskedName = (string) ($tombstone["masked_name"] ?? "");
+    $issuedText = vdate((string) ($tombstone["issued_at"] ?? ""));
+    $expiryText = vdate((string) ($tombstone["expires_at"] ?? ""));
+}
+
+$stateLabels = [
+    "valid" => ["Valid certificate", "Balidong sertipiko", "pill-ok", "&#10003;"],
+    "expired" => ["Expired", "Nag-expire", "pill-warn", "!"],
+    "revoked" => ["Revoked", "Binawi", "pill-bad", "&#10005;"],
+    "replaced" => ["Replaced / Outdated", "Napalitan / Luma na", "pill-warn", "!"],
+];
+$label = $stateLabels[$state] ?? $stateLabels["valid"];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -134,7 +181,7 @@ if ($result) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title><?= $result ? "Verified Digital Copy" : "Certificate Verification" ?> — <?= vh($barangayName) ?></title>
+<title><?= ($state !== "" ? "Certificate Verification" : "Certificate Verification") ?> — <?= vh($barangayName) ?></title>
 <style>
   :root {
     --bg: #f3f6f2; --surface: #ffffff; --ink: #17211a; --muted: #5c6b60;
@@ -153,23 +200,26 @@ if ($result) {
   .brand { font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: #8a6412; }
   .barangay { font-size: 13px; color: var(--muted); }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); margin-bottom: 16px; }
-  .verified-card { border-top: 5px solid #15803d; }
-  .not-card { border-top: 5px solid #b91c1c; }
+  .card-valid { border-top: 5px solid #15803d; }
+  .card-expired, .card-replaced { border-top: 5px solid #b45309; }
+  .card-revoked, .card-not { border-top: 5px solid #b91c1c; }
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
   .pill-ok { background: var(--accent-soft); color: #166534; border: 1px solid #b7dfc2; }
   .pill-bad { background: var(--bad-bg); color: var(--bad-ink); border: 1px solid var(--bad-line); }
   .pill-warn { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
-  h1 { margin: 12px 0 4px; font-size: clamp(24px, 5vw, 32px); line-height: 1.15; color: var(--accent); }
-  .not-card h1 { color: var(--bad-ink); }
-  .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
-  .sample-note { margin: 0 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink); font-size: 14px; font-weight: 600; }
-  dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px 18px; margin: 0 0 20px; }
+  h1 { margin: 12px 0 6px; font-size: clamp(24px, 5vw, 32px); line-height: 1.15; color: var(--accent); }
+  .card-revoked h1, .card-not h1 { color: var(--bad-ink); }
+  .card-expired h1, .card-replaced h1 { color: var(--warn-ink); }
+  .subtitle { margin: 0 0 6px; color: var(--muted); font-size: 15px; }
+  .subtitle .fil { display: block; font-size: 13.5px; color: var(--muted); }
+  .sample-note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink); font-size: 14px; font-weight: 600; }
+  dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px 18px; margin: 18px 0 20px; }
   dt { font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  dt .fil { display: block; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11.5px; }
   dd { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
-  .ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; }
-  .fingerprint { display: inline-block; margin-bottom: 4px; padding: 3px 8px; border-radius: 7px; background: #f1f5f1; border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; }
-  .hash { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; color: var(--muted); word-break: break-all; }
-  .statement { margin: 0 0 12px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid #c6e3ce; color: #174526; font-size: 14.5px; }
+  .fingerprint { display: inline-block; padding: 3px 8px; border-radius: 7px; background: #f1f5f1; border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; }
+  .statement { margin: 0 0 10px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid #c6e3ce; color: #174526; font-size: 14.5px; }
+  .statement .fil { display: block; margin-top: 4px; font-size: 13.5px; }
   .note { margin: 0; font-size: 12.5px; color: var(--muted); }
   .foot { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
   @media (max-width: 560px) {
@@ -183,7 +233,7 @@ if ($result) {
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">Certificate Verification (Capstone Demo)</div>
+    <div class="brand">Certificate Verification</div>
     <div class="barangay"><?= vh($barangayName) ?></div>
   </div>
 
@@ -192,66 +242,76 @@ if ($result) {
   </div>
 
   <?php if ($tooMany): ?>
-  <section class="card not-card">
+  <section class="card card-not">
     <span class="pill pill-warn">Please try again later</span>
     <h1>Too many verification attempts</h1>
     <p class="subtitle">This verification page has received too many requests from your network. Please wait a few minutes, then scan the QR code again.</p>
     <p class="note">If you need urgent confirmation, contact the barangay office directly.</p>
   </section>
-  <?php elseif ($result): ?>
-  <section class="card verified-card">
-    <?php if (!empty($result["_replaced"])): ?>
-    <span class="pill pill-warn">Replaced / Outdated</span>
-    <h1>Certificate Corrected</h1>
-    <p class="subtitle">This verification code belongs to an earlier version of <?= vh($title) ?>. The certificate has been corrected and re-issued; the old QR code is no longer valid.</p>
-    <?php if (!empty($result["replaced_at"])): ?>
-    <p class="note">Replaced on <?= vh($result["replaced_at"]) ?><?php if (!empty($result["replace_reason"])): ?> — <?= vh($result["replace_reason"]) ?><?php endif; ?>.</p>
-    <?php endif; ?>
-    <?php else: ?>
-    <span class="pill pill-ok">&#10003; Verified Digital Copy</span>
-    <h1>Approved <?= vh($title) ?></h1>
-    <p class="subtitle">This certificate matches an approved record in the <?= vh($barangayName) ?> document system.</p>
-    <?php endif; ?>
+  <?php elseif ($state !== ""): ?>
+  <section class="card card-<?= vh($state) ?>">
+    <span class="pill <?= $label[2] ?>"><?= $label[3] ?> <?= vh($label[0]) ?></span>
+    <h1><?= vh($title) ?></h1>
+    <p class="subtitle">
+      <?php if ($state === "valid"): ?>
+        This certificate matches an approved record in the <?= vh($barangayName) ?> document system.
+        <span class="fil" lang="fil">Tumutugma ang sertipikong ito sa isang aprubadong rekord sa sistema ng dokumento ng <?= vh($barangayName) ?>.</span>
+      <?php elseif ($state === "expired"): ?>
+        The verification period for this certificate has ended. Ask the barangay office for a new copy.
+        <span class="fil" lang="fil">Tapos na ang panahon ng pagpapatunay para sa sertipikong ito. Humingi ng bagong kopya sa opisina ng barangay.</span>
+      <?php elseif ($state === "revoked"): ?>
+        This certificate has been revoked by the barangay office and is no longer valid.
+        <span class="fil" lang="fil">Binawi na ng opisina ng barangay ang sertipikong ito at hindi na ito balido.</span>
+      <?php else: ?>
+        This code belongs to an earlier version of the certificate. It has been corrected and re-issued; the old QR code is no longer valid.
+        <span class="fil" lang="fil">Ang code na ito ay para sa lumang bersyon ng sertipiko. Naitama at muling inilabas ito; hindi na balido ang lumang QR code.</span>
+      <?php endif; ?>
+    </p>
 
     <?php if ($watermarkEnabled): ?>
     <p class="sample-note">SAMPLE - NOT VALID: This record is part of a demonstration or test copy and is not an official issuance.</p>
     <?php endif; ?>
 
     <dl>
-      <dt>Document</dt>
+      <dt>Document <span class="fil" lang="fil">Dokumento</span></dt>
       <dd><?= vh($title) ?></dd>
 
-      <dt>Reference No.</dt>
-      <dd class="ref"><?= vh($result["request_number"] ?? "") ?></dd>
+      <dt>Holder <span class="fil" lang="fil">May hawak</span></dt>
+      <dd><strong><?= vh($maskedName) ?></strong></dd>
 
-      <dt>Issued to</dt>
-      <dd><strong><?= vh($holder) ?></strong></dd>
+      <dt>Date issued <span class="fil" lang="fil">Petsa ng paglabas</span></dt>
+      <dd><?= vh($issuedText !== "" ? $issuedText : "—") ?></dd>
 
-      <dt>Purpose</dt>
-      <dd><?= vh($purpose) ?></dd>
+      <dt>Valid until <span class="fil" lang="fil">Balid hanggang</span></dt>
+      <dd><?= vh($expiryText !== "" ? $expiryText : "No expiry") ?></dd>
 
-      <dt>Date approved</dt>
-      <dd><?= vh($approvedText) ?></dd>
-
-      <dt>Signatory</dt>
-      <dd><strong><?= vh($signatory) ?></strong><br>Punong Barangay</dd>
-
-      <dt>Document fingerprint</dt>
-      <dd>
-        <span class="fingerprint"><?= vh($fingerprintShort) ?></span>
-        <span class="hash">SHA-256: <?= vh($fingerprint) ?></span>
-      </dd>
+      <?php if ($fingerprintShort !== "" && $state !== "replaced"): ?>
+      <dt>Short fingerprint <span class="fil" lang="fil">Maikling fingerprint</span></dt>
+      <dd><span class="fingerprint"><?= vh($fingerprintShort) ?></span></dd>
+      <?php endif; ?>
     </dl>
 
-    <p class="statement">This is a capstone demo record, not an official issuance. The short fingerprint printed on the certificate must match the fingerprint shown on this page.</p>
-    <p class="note">For privacy, this page shows only the details needed to verify the certificate. It does not show the holder's address, birthdate, or contact details. Do not rely on a certificate whose printed fingerprint does not match this page, or that shows different details from the record above.</p>
+    <?php if ($state === "replaced" && $replacedAtText !== ""): ?>
+      <p class="note">Replaced on <?= vh($replacedAtText) ?>.</p>
+    <?php endif; ?>
+    <?php if ($archiveNote): ?>
+      <p class="note">The original request details were archived after the retention period; this minimal verification record remains.</p>
+    <?php endif; ?>
+
+    <p class="statement">
+      This page shows only the status needed to verify the certificate: result, document type, masked holder name, issue date, expiry date, and short fingerprint. It does not show the full name, purpose, address, birthdate, signatory, or contact details.
+      <span class="fil" lang="fil">Ipinapakita lamang sa pahinang ito ang kailangan upang mapatunayan ang sertipiko: resulta, uri ng dokumento, nakubliang pangalan, petsa ng paglabas, petsa ng pag-expire, at maikling fingerprint. Hindi ipinapakita ang buong pangalan, layunin, address, kaarawan, pumirma, o contact details.</span>
+    </p>
   </section>
   <?php else: ?>
-  <section class="card not-card">
+  <section class="card card-not">
     <span class="pill pill-bad">Not verified</span>
-    <h1>No matching approved certificate found.</h1>
-    <p class="subtitle">The verification code is missing, invalid, or does not belong to an approved certificate. Check that you scanned the complete QR code and try again.</p>
-    <p class="note">For your privacy and the holder's privacy, this page does not confirm whether a name or reference number exists. If you believe this is a mistake, contact the barangay office directly.</p>
+    <h1>No matching certificate found.</h1>
+    <p class="subtitle">
+      The verification code is missing, invalid, or does not match a valid certificate. Check that you scanned the complete QR code and try again.
+      <span class="fil" lang="fil">Nawawala, hindi balido, o hindi tumutugma ang verification code sa isang balidong sertipiko. Siguraduhing kumpleto ang na-scan na QR code at subukang muli.</span>
+    </p>
+    <p class="note">For privacy, this page does not confirm whether a name or reference number exists. If you believe this is a mistake, contact the barangay office directly.</p>
   </section>
   <?php endif; ?>
 

@@ -16,6 +16,203 @@ function verification_code_is_valid(string $code): bool {
     return (bool) preg_match('/^[a-f0-9]{64}$/', $code);
 }
 
+function verification_hmac_key(array $settings): string {
+    $key = strtolower(trim((string) ($settings["verification_hmac_key"] ?? "")));
+    return preg_match('/^[a-f0-9]{64}$/', $key) ? $key : "";
+}
+
+function verification_ensure_hmac_key(PDO $pdo, array $settings): string {
+    $key = verification_hmac_key($settings);
+    if ($key !== "") {
+        return $key;
+    }
+    $key = bin2hex(random_bytes(32));
+    try {
+        save_settings($pdo, ["verification_hmac_key" => $key], "system");
+    } catch (Throwable $e) {
+        error_log("Could not save QR signing key: " . $e->getMessage());
+    }
+    return $key;
+}
+
+function verification_signature(string $code, string $key): string {
+    return hash_hmac("sha256", $code, $key);
+}
+
+/** Legacy unsigned QR links stay valid; a supplied signature must match. */
+function verification_signature_ok(string $code, string $sig, string $key): bool {
+    $sig = strtolower(trim($sig));
+    if ($sig === "") {
+        return true;
+    }
+    if ($key === "" || !verification_code_is_valid($code)) {
+        return false;
+    }
+    return hash_equals(verification_signature($code, $key), $sig);
+}
+
+function verification_signed_public_url(string $baseUrl, string $code, array $settings): string {
+    $url = verification_public_url($baseUrl, $code);
+    $key = verification_hmac_key($settings);
+    if ($key !== "") {
+        $url .= "&sig=" . rawurlencode(verification_signature($code, $key));
+    }
+    return $url;
+}
+
+/** Public masked holder name, e.g. "J. Dela Cruz". */
+function verification_mask_name(string $first, string $last): string {
+    $first = trim($first);
+    $last = trim($last);
+    if ($first === "" && $last === "") {
+        return "";
+    }
+    if ($first === "") {
+        return $last;
+    }
+    $initial = mb_strtoupper(mb_substr($first, 0, 1, "UTF-8"), "UTF-8");
+    return $last !== "" ? $initial . ". " . $last : $initial . ".";
+}
+
+/** Expiry date (YYYY-MM-DD) from issue timestamp + validity days; 0 = never. */
+function verification_expiry_date(string $issuedAt, int $validDays): ?string {
+    $issuedAt = trim($issuedAt);
+    if ($validDays <= 0 || $issuedAt === "" || strpos($issuedAt, "0000-00-00") === 0) {
+        return null;
+    }
+    try {
+        $issued = new DateTimeImmutable($issuedAt, new DateTimeZone("Asia/Manila"));
+    } catch (Throwable $e) {
+        return null;
+    }
+    return $issued->modify("+" . min(3650, $validDays) . " days")->format("Y-m-d");
+}
+
+function verification_status_from_row(array $row, bool $replaced = false, ?string $today = null): string {
+    if ($replaced || !empty($row["_replaced"])) {
+        return "replaced";
+    }
+    if (trim((string) ($row["verification_revoked_at"] ?? "")) !== "") {
+        return "revoked";
+    }
+    $expires = trim((string) ($row["verification_expires_at"] ?? ""));
+    if ($expires !== "" && strpos($expires, "0000-00-00") !== 0) {
+        try {
+            $expiry = new DateTimeImmutable($expires, new DateTimeZone("Asia/Manila"));
+            $todayDate = new DateTimeImmutable($today ?? "today", new DateTimeZone("Asia/Manila"));
+            if ($todayDate->format("Y-m-d") > $expiry->format("Y-m-d")) {
+                return "expired";
+            }
+        } catch (Throwable $e) {
+            // Unparseable date: fail closed by treating it as not expired.
+        }
+    }
+    return "valid";
+}
+
+function verification_columns_extended(PDO $pdo): bool {
+    return db_has_column($pdo, "requests", "verification_expires_at")
+        && db_has_column($pdo, "requests", "verification_revoked_at")
+        && db_has_column($pdo, "requests", "verification_revoked_reason");
+}
+
+function verification_tombstones_ready(PDO $pdo): bool {
+    return db_table_columns($pdo, "verification_tombstones") !== [];
+}
+
+function verification_tombstone_sync(PDO $pdo, array $row, string $status = "valid"): void {
+    if (!verification_tombstones_ready($pdo)) {
+        return;
+    }
+    $code = trim((string) ($row["verification_code"] ?? ""));
+    if (!verification_code_is_valid($code)) {
+        return;
+    }
+    $issued = trim((string) ($row["processed_at"] ?? ""));
+    if ($issued === "" || strpos($issued, "0000-00-00") === 0) {
+        $issued = trim((string) ($row["created_at"] ?? ""));
+    }
+    $issuedAt = ($issued !== "" && strpos($issued, "0000-00-00") !== 0) ? $issued : null;
+    $expires = trim((string) ($row["verification_expires_at"] ?? ""));
+    $expiresAt = $expires !== "" ? $expires : null;
+    $revokedAt = trim((string) ($row["verification_revoked_at"] ?? ""));
+    $revokedAt = $revokedAt !== "" ? $revokedAt : null;
+    $reason = mb_substr(trim((string) ($row["verification_revoked_reason"] ?? "")), 0, 255);
+    if (!in_array($status, ["valid", "expired", "revoked", "replaced"], true)) {
+        $status = "valid";
+    }
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO verification_tombstones
+                (code, request_number, document_type, issued_at, expires_at, masked_name, status, revoked_at, revoked_reason)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                request_number = VALUES(request_number),
+                document_type = VALUES(document_type),
+                issued_at = VALUES(issued_at),
+                expires_at = VALUES(expires_at),
+                masked_name = VALUES(masked_name),
+                status = IF(status = 'revoked', 'revoked', IF(status = 'replaced', 'replaced', VALUES(status)))"
+        );
+        $stmt->execute([
+            $code,
+            mb_substr((string) ($row["request_number"] ?? ""), 0, 32),
+            mb_substr((string) ($row["document_type"] ?? ""), 0, 30),
+            $issuedAt,
+            $expiresAt,
+            mb_substr(verification_mask_name((string) ($row["first_name"] ?? ""), (string) ($row["last_name"] ?? "")), 0, 120),
+            $status,
+            $revokedAt,
+            $reason,
+        ]);
+    } catch (Throwable $e) {
+        error_log("Verification tombstone sync failed: " . $e->getMessage());
+    }
+}
+
+function verification_tombstone_mark(PDO $pdo, string $code, string $status, string $reason = "", array $row = []): void {
+    if (!verification_tombstones_ready($pdo) || !verification_code_is_valid($code)) {
+        return;
+    }
+    if (!in_array($status, ["expired", "revoked", "replaced", "valid"], true)) {
+        $status = "revoked";
+    }
+    $now = date("Y-m-d H:i:s");
+    $reason = mb_substr(trim($reason), 0, 255);
+    try {
+        $existing = $pdo->prepare("SELECT id, status FROM verification_tombstones WHERE code = ? LIMIT 1");
+        $existing->execute([$code]);
+        $current = $existing->fetch(PDO::FETCH_ASSOC);
+        if ($current) {
+            // Revocation is terminal: a later "replaced" sync must not erase it.
+            if ((string) $current["status"] === "revoked" && $status !== "revoked") {
+                return;
+            }
+            $stmt = $pdo->prepare(
+                "UPDATE verification_tombstones SET status = ?, revoked_at = ?, revoked_reason = ?, updated_at = NOW() WHERE code = ?"
+            );
+            $stmt->execute([$status, $status === "revoked" || $status === "replaced" ? $now : null, $reason, $code]);
+            return;
+        }
+        if ($row) {
+            $row["verification_code"] = $code;
+            verification_tombstone_sync($pdo, $row, $status);
+            $stmt = $pdo->prepare(
+                "UPDATE verification_tombstones SET revoked_at = ?, revoked_reason = ? WHERE code = ?"
+            );
+            $stmt->execute([$status === "revoked" || $status === "replaced" ? $now : null, $reason, $code]);
+            return;
+        }
+        $stmt = $pdo->prepare(
+            "INSERT INTO verification_tombstones (code, status, revoked_at, revoked_reason)
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->execute([$code, $status, $status === "revoked" || $status === "replaced" ? $now : null, $reason]);
+    } catch (Throwable $e) {
+        error_log("Verification tombstone mark failed: " . $e->getMessage());
+    }
+}
+
 function verification_fingerprint(
     array $r,
     string $captainSignatory,
@@ -160,6 +357,8 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
     if (!verification_columns_ready($pdo)) {
         return null;
     }
+    $extended = verification_columns_extended($pdo);
+    $tombstones = verification_tombstones_ready($pdo);
     try {
         for ($round = 0; $round < 3; $round++) {
             $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? AND status = 'approved'");
@@ -170,6 +369,10 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
             }
 
             $settings = get_settings($pdo);
+            $hmacKey = verification_ensure_hmac_key($pdo, $settings);
+            if ($hmacKey !== "") {
+                $settings["verification_hmac_key"] = $hmacKey;
+            }
             $barangayName = trim((string) ($settings["barangay_name"] ?? ""));
             $defaultCaptain = trim((string) ($settings["captain_name"] ?? "")) ?: "HON. SAMPLE PUNONG BARANGAY";
 
@@ -178,8 +381,8 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
             if ($signatory === "") {
                 $signatory = $defaultCaptain;
             }
-            $storedCode = (string) ($r["verification_code"] ?? "");
-            $code = trim($storedCode);
+            $storedCode = trim((string) ($r["verification_code"] ?? ""));
+            $code = $storedCode;
             $storedHash = trim((string) ($r["cert_document_hash"] ?? ""));
             $codeValid = verification_code_is_valid($code);
             $hashValid = (bool) preg_match('/^[a-f0-9]{64}$/', $storedHash);
@@ -195,7 +398,8 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
             $hashStale = ($hashValid && $currentHash !== $storedHash);
 
             $changed = $signatory !== $storedSignatory || $code !== $storedCode || $hashStale || $forceNewCode;
-            if (!$codeValid || $forceNewCode) {
+            $codeRegenerated = !$codeValid || $forceNewCode;
+            if ($codeRegenerated) {
                 $code = verification_nonce_code();
                 $changed = true;
             }
@@ -211,14 +415,41 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
             if ($signatureSnapshot !== $storedSignature) {
                 $changed = true;
             }
+
+            // QR validity window is fixed when a code is first issued or
+            // re-issued; old certificates keep the expiry they were given.
+            $storedExpiry = trim((string) ($r["verification_expires_at"] ?? ""));
+            $expiry = $storedExpiry !== "" ? $storedExpiry : null;
+            if ($extended && $codeRegenerated) {
+                $issuedAt = trim((string) ($r["processed_at"] ?? ""));
+                if ($issuedAt === "" || strpos($issuedAt, "0000-00-00") === 0) {
+                    $issuedAt = trim((string) ($r["created_at"] ?? ""));
+                }
+                if ($issuedAt === "" || strpos($issuedAt, "0000-00-00") === 0) {
+                    $issuedAt = date("Y-m-d H:i:s");
+                }
+                $expiry = verification_expiry_date($issuedAt, (int) ($settings["verification_valid_days"] ?? 0));
+                if (($expiry ?? "") !== $storedExpiry) {
+                    $changed = true;
+                }
+            }
+
             if (!$changed && $hashValid) {
                 return $r;
             }
             $hash = verification_fingerprint($r, $signatory, $code, $barangayName);
 
+            $setSql = "verification_code = ?, captain_signatory = ?, captain_signature_file = ?, cert_document_hash = ?";
+            $params = [$code, $signatory, $signatureSnapshot, $hash];
+            if ($extended) {
+                $setSql .= ", verification_expires_at = ?";
+                $params[] = $expiry;
+                if ($codeRegenerated) {
+                    $setSql .= ", verification_revoked_at = NULL, verification_revoked_reason = ''";
+                }
+            }
             $update = $pdo->prepare(
-                "UPDATE requests
-                 SET verification_code = ?, captain_signatory = ?, captain_signature_file = ?, cert_document_hash = ?
+                "UPDATE requests SET " . $setSql . "
                  WHERE id = ? AND status = 'approved'
                    AND COALESCE(verification_code, '') = ?
                    AND captain_signatory = ?
@@ -227,26 +458,40 @@ function verification_ensure_for_request(PDO $pdo, int $requestId, bool $forceNe
             $concurrentChange = false;
             for ($attempt = 0; $attempt < 5; $attempt++) {
                 try {
-                    $update->execute([
-                        $code, $signatory, $signatureSnapshot, $hash,
+                    $update->execute(array_merge($params, [
                         $requestId, $storedCode, $storedSignatory, $storedSignature,
-                    ]);
+                    ]));
                     if ($update->rowCount() === 0) {
                         // Another request changed this row between SELECT and
                         // UPDATE; re-read it and use the canonical stored values.
                         $concurrentChange = true;
                         break;
                     }
+                    if ($tombstones && $codeRegenerated && verification_code_is_valid($storedCode)) {
+                        verification_tombstone_mark($pdo, $storedCode, "replaced", "Replaced by certificate correction", $r);
+                    }
                     $r["verification_code"] = $code;
                     $r["captain_signatory"] = $signatory;
                     $r["captain_signature_file"] = $signatureSnapshot;
                     $r["cert_document_hash"] = $hash;
+                    if ($extended) {
+                        $r["verification_expires_at"] = $expiry;
+                        if ($codeRegenerated) {
+                            $r["verification_revoked_at"] = null;
+                            $r["verification_revoked_reason"] = "";
+                        }
+                    }
+                    if ($tombstones) {
+                        verification_tombstone_sync($pdo, $r, "valid");
+                    }
                     return $r;
                 } catch (PDOException $e) {
                     $isDuplicate = (string) $e->getCode() === "23000";
                     if ($isDuplicate && $attempt < 4) {
                         $code = verification_nonce_code();
                         $hash = verification_fingerprint($r, $signatory, $code, $barangayName);
+                        $params[0] = $code;
+                        $params[3] = $hash;
                         continue;
                     }
                     error_log("Verification code save failed: " . $e->getMessage());

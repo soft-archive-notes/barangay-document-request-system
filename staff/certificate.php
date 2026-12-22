@@ -46,7 +46,7 @@ $verificationCode = trim((string) ($r["verification_code"] ?? ""));
 $documentHash = trim((string) ($r["cert_document_hash"] ?? ""));
 $hasVerification = verification_code_is_valid($verificationCode)
     && (bool) preg_match('/^[a-f0-9]{64}$/', $documentHash);
-$verifyUrl = $hasVerification ? verification_public_url(verification_base_url($settings), $verificationCode) : "";
+$verifyUrl = $hasVerification ? verification_signed_public_url(verification_base_url($settings), $verificationCode, $settings) : "";
 $fingerprintShort = $hasVerification ? verification_fingerprint_short($documentHash) : "";
 $members   = setting_lines((string) ($settings["council_members"] ?? ""));
 $sk        = trim((string) ($settings["sk_chair_name"] ?? ""));
