@@ -157,6 +157,8 @@ Rules followed:
 
 ## Plan — Low Digital Literacy Accessibility (proposed 2026-12-22, not yet implemented)
 
+- Answer sheet + full plan: `docs/LOW_DIGITAL_LITERACY_PLAN.md` (fill in Q1–Q6).
+
 ### Goal
 Make the resident portal usable by people with low digital literacy (first-time
 smartphone users, seniors, low reading confidence) without changing the core
