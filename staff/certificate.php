@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/certificate_render.php";
 
 if (function_exists("enforce_session_timeout")) {
     enforce_session_timeout($pdo);
@@ -203,73 +204,7 @@ function logo($file, $label) {
 <body>
 <button class="print" onclick="window.print()">Print</button>
 <div class="page">
-  <?php if ($watermarkEnabled): ?>
-  <!-- Keep this mark while the system is only a school demo -->
-  <div class="sample">SAMPLE - NOT VALID</div>
-  <?php endif; ?>
-
-  <header>
-    <div><?= logo("seal.png", "Barangay seal") ?><?php if ($motto !== ""): ?><div class="motto"><?= h($motto) ?></div><?php endif; ?></div>
-    <div>
-      <div>Republic of the Philippines</div>
-      <h2>TANGGAPAN NG SANGGUNIANG BARANGAY</h2>
-      <b><?= h($addressLine) ?></b><?php if ($contactNumbers !== ""): ?><br><?= h($contactNumbers) ?><?php endif; ?>
-    </div>
-    <?= logo("bagong.png", "Bagong Pilipinas") ?>
-  </header>
-
-  <div class="body">
-    <aside>
-      <p><u>Punong Barangay</u></p>
-      <p><b><?= h($captain) ?></b></p>
-      <?php if ($members): ?>
-      <p><u>Members, Sangguniang Barangay</u></p>
-      <?php foreach ($members as $m): ?><p><b>HON. <?= h($m) ?></b></p><?php endforeach; ?>
-      <?php endif; ?>
-      <?php if ($sk !== ""): ?><p><b><?= h($sk) ?></b><br>SK Chairman</p><?php endif; ?>
-      <?php if ($secretary !== ""): ?><p><b><?= h($secretary) ?></b><br>Barangay Secretary</p><?php endif; ?>
-      <?php if ($treasurer !== ""): ?><p><b><?= h($treasurer) ?></b><br>Barangay Treasurer</p><?php endif; ?>
-    </aside>
-
-    <section>
-      <h1<?= strlen($title) > 26 ? ' class="long"' : '' ?>><?= h($title) ?></h1>
-      <div class="ref-line">Reference No.: <strong><?= h($r["request_number"] ?? "") ?></strong></div>
-      <div class="for">*For &nbsp; <?= h($purpose) ?></div>
-      <p><b><i>TO WHOM IT MAY CONCERN:</i></b></p>
-      <?php foreach ($paras as $p): ?>
-      <p class="text"><?= $p ?></p>
-      <?php endforeach; ?>
-
-      <?php if ($attest): ?>
-      <p>I am attesting to the fact that I have<br>personally confirmed the indigency<br>status of the above named resident<br>
-        of <?= blank($address) ?><br>this Barangay.</p>
-      <div class="sign">Purok President / HOA President / Monitoring<br><small>Name &amp; Signature</small></div>
-      <p>Date: ______________________</p>
-      <?php endif; ?>
-
-      <?php if ($jobseekerSign): ?>
-      <p>Signed in the presence of:</p>
-      <div class="sign">Signature over printed name of First-Time Jobseeker</div>
-      <?php endif; ?>
-
-      <div class="captain">
-        <?php if ($signatureUrl !== ""): ?><img class="captain-sign" src="<?= h($signatureUrl) ?>" alt="Punong Barangay signature"><?php endif; ?>
-        <b><u><?= h($captain) ?></u></b><br>Punong Barangay
-      </div>
-
-      <?php if ($hasVerification): ?>
-      <div class="verify-block">
-        <div class="verify-qr" id="verify-qr" data-url="<?= h($verifyUrl) ?>" aria-label="QR code to verify this certificate"></div>
-        <div class="verify-text">
-          <strong>DIGITALLY VERIFIED E-COPY</strong><br>
-          Scan the QR code to verify this certificate against the official barangay record. The short fingerprint below must match the verification page.<br>
-          Fingerprint: <span class="verify-fp"><?= h($fingerprintShort) ?></span>
-          <span class="verify-url"><?= h($verifyUrl) ?></span>
-        </div>
-      </div>
-      <?php endif; ?>
-    </section>
-  </div>
+  <?= render_certificate_body($r, $settings, __DIR__) ?>
 </div>
 <?php if ($hasVerification): ?>
 <script src="../assets/vendor/qrcode.min.js"></script>

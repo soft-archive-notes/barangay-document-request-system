@@ -44,6 +44,21 @@ ALTER TABLE requests
   ADD COLUMN captain_signature_file VARCHAR(120) NOT NULL DEFAULT '',
   ADD COLUMN cert_document_hash CHAR(64) DEFAULT NULL,
   ADD UNIQUE KEY uq_requests_verification (verification_code);
+
+CREATE TABLE IF NOT EXISTS certificate_edits (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    request_id INT UNSIGNED NOT NULL,
+    edited_by VARCHAR(50) NOT NULL DEFAULT '',
+    edited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    old_values TEXT NOT NULL,
+    new_values TEXT NOT NULL,
+    old_verification_code CHAR(64) DEFAULT NULL,
+    new_verification_code CHAR(64) DEFAULT NULL,
+    KEY idx_certificate_edits_request (request_id),
+    KEY idx_certificate_edits_edited_at (edited_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 ```
 
 If you have not applied the account-lifecycle/remarks migration yet, run all four statements above (the last one covers certificate verification). If a statement reports `Duplicate column name` or `Duplicate key name`, remove only the existing column/key clauses from that statement and run the remaining clauses. Never drop columns or tables to force the migration.
@@ -66,6 +81,7 @@ Confirm the verification columns and index with:
 ```sql
 DESCRIBE requests;
 SHOW INDEX FROM requests WHERE Key_name = 'uq_requests_verification';
+DESCRIBE certificate_edits;
 ```
 
 ## 4. Post-migration settings

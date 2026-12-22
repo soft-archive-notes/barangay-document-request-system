@@ -61,6 +61,31 @@ if (rl_too_many($pdo, "verify_ip", rl_ip(), 60, 600)) {
             error_log("Verification lookup failed: " . $e->getMessage());
             $result = null;
         }
+
+        // If the code no longer matches a request, it may have been replaced
+        // by a certificate edit. Check the edit history for the old code.
+        if (!$result) {
+            try {
+                $cols = db_table_columns($pdo, "certificate_edits");
+                if (in_array("old_verification_code", $cols, true)) {
+                    $stmt = $pdo->prepare(
+                        "SELECT r.*, ce.edited_at AS replaced_at, ce.reason AS replace_reason
+                         FROM certificate_edits ce
+                         JOIN requests r ON r.id = ce.request_id
+                         WHERE ce.old_verification_code = ?
+                         ORDER BY ce.edited_at DESC LIMIT 1"
+                    );
+                    $stmt->execute([$code]);
+                    $replaced = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if ($replaced) {
+                        $result = $replaced;
+                        $result["_replaced"] = true;
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log("Verification replacement lookup failed: " . $e->getMessage());
+            }
+        }
     }
 }
 
@@ -170,9 +195,18 @@ if ($result) {
   </section>
   <?php elseif ($result): ?>
   <section class="card verified-card">
+    <?php if (!empty($result["_replaced"])): ?>
+    <span class="pill pill-warn">Replaced / Outdated</span>
+    <h1>Certificate Corrected</h1>
+    <p class="subtitle">This verification code belongs to an earlier version of <?= vh($title) ?>. The certificate has been corrected and re-issued; the old QR code is no longer valid.</p>
+    <?php if (!empty($result["replaced_at"])): ?>
+    <p class="note">Replaced on <?= vh($result["replaced_at"]) ?><?php if (!empty($result["replace_reason"])): ?> — <?= vh($result["replace_reason"]) ?><?php endif; ?>.</p>
+    <?php endif; ?>
+    <?php else: ?>
     <span class="pill pill-ok">&#10003; Verified Digital Copy</span>
     <h1>Approved <?= vh($title) ?></h1>
     <p class="subtitle">This certificate matches an approved record in the <?= vh($barangayName) ?> document system.</p>
+    <?php endif; ?>
 
     <?php if ($watermarkEnabled): ?>
     <p class="sample-note">SAMPLE - NOT VALID: This record is part of a demonstration or test copy and is not an official issuance.</p>

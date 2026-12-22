@@ -78,3 +78,17 @@ CREATE TABLE IF NOT EXISTS barangay_settings (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_settings_key (setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS certificate_edits (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    request_id INT UNSIGNED NOT NULL,
+    edited_by VARCHAR(50) NOT NULL DEFAULT '',
+    edited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reason VARCHAR(255) NOT NULL DEFAULT '',
+    old_values TEXT NOT NULL,
+    new_values TEXT NOT NULL,
+    old_verification_code CHAR(64) DEFAULT NULL,
+    new_verification_code CHAR(64) DEFAULT NULL,
+    KEY idx_certificate_edits_request (request_id),
+    KEY idx_certificate_edits_edited_at (edited_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

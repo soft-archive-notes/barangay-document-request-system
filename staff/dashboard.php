@@ -165,7 +165,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (isset($statuses[$action])) {
         $remarks = trim((string) ($_POST["remarks"] ?? ""));
-        if (mb_strlen($remarks) > 255) {
+        if ($action === "reject" && $remarks === "") {
+            $error = "A reason is required when rejecting a request.";
+        } elseif (mb_strlen($remarks) > 255) {
             $error = "Remarks must be 255 characters or fewer.";
         } else {
             try {
@@ -587,17 +589,20 @@ if (!$requests) {
                 <input type="hidden" name="id" value="' . (int) $r["id"] . '">
                 <input type="hidden" name="ref" value="' . h($ref) . '">
                 <label style="display:block; margin-bottom:9px;">
-                  <span class="field-label">Remark for resident (optional)</span>
+                  <span class="field-label">Remark for resident</span>
                   <input type="text" name="remarks" maxlength="255" class="req-remark-field" placeholder="e.g., Ready for pickup after 2 working days; bring a valid ID">
+                  <span class="hint">Required when rejecting.</span>
                 </label>
                 <div class="actions" style="margin-top:0;">
                   <button name="action" value="approve" onclick="return confirm(\'Approve this request?\')">Approve</button>
                   <button name="action" value="reject" class="reject" onclick="return confirm(\'Reject this request?\')">Reject</button>
+                  <a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>
                 </div>
             </form>';
         }
 
         if ($status === "approved") {
+            echo '<a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>';
             echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
         }
 

@@ -184,14 +184,21 @@ function verification_ensure_for_request(PDO $pdo, int $requestId): ?array {
             $storedSignature = (string) ($r["captain_signature_file"] ?? "");
             $signatureSnapshot = verification_signature_file_valid($storedSignature);
 
-            $changed = $signatory !== $storedSignatory || $code !== $storedCode;
+            // Detect a stale fingerprint: if the stored hash no longer matches
+            // the current request data + signatory + code, the certificate was
+            // edited and the verification fields must be re-issued.
+            $currentHash = verification_fingerprint($r, $signatory, $code, $barangayName);
+            $storedHash = trim((string) ($r["cert_document_hash"] ?? ""));
+            $hashStale = ($hashValid && $currentHash !== $storedHash);
+
+            $changed = $signatory !== $storedSignatory || $code !== $storedCode || $hashStale;
             if (!$codeValid) {
                 $code = verification_nonce_code();
                 $changed = true;
             }
-            if (!$codeValid || !$hashValid) {
-                // First issuance (new approval or legacy approved row): snapshot
-                // the signature file currently configured for the captain too,
+            if (!$codeValid || !$hashValid || $hashStale) {
+                // First issuance or re-issuance after an edit: snapshot the
+                // signature file currently configured for the captain too,
                 // so a later replacement cannot put a different signature above
                 // this certificate's snapshotted signatory.
                 $signatureSnapshot = verification_signature_file_valid(
