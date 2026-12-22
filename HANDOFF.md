@@ -48,6 +48,12 @@ Rules followed:
 2. Apply the `certificate_edits` migration (docs/MIGRATION.md) on staging before production use — do NOT run/deploy without telling me first.
 3. Re-run baseline checks after any further change.
 4. Update this file before stopping.
+## Deployment status (main site)
+- Editable Certificate feature — deployed to main site, untested.
+- Privacy consent — deployed to main site, untested.
+- Google review — pending.
+- Clearance — not done.
+
 ## Rules
 - Work only on the kilo-work branch
 - No passwords, keys or resident data in files
