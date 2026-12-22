@@ -5,7 +5,7 @@ Project: Barangay Document Request System
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
 - Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED on main `kilo-work` (commit `a4968f2`); deploy started 2026-12-22 (still running in background); capstone port + Phase 3 usability test pending.
-- Phase 4 Government Readiness & Grant Features — PLANNED in `docs/LOW_DIGITAL_LITERACY_PLAN.md` (proposed; awaiting approval; no code/migration yet).
+- Phase 4 Government Readiness & Grant Features — PLANNED in workspace-root `PHASE4_GOVERNMENT_READINESS_PLAN.md` (proposed; awaiting approval; no code/migration yet); `docs/LOW_DIGITAL_LITERACY_PLAN.md` links to it.
 - Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
 - QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
 - Compare barangay clearance with the main features and list what's missing — DONE.
