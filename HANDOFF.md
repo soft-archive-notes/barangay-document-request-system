@@ -154,3 +154,74 @@ Rules followed:
 - Work only on the kilo-work branch
 - No passwords, keys or resident data in files
 - Update this file before stopping
+
+## Plan — Low Digital Literacy Accessibility (proposed 2026-12-22, not yet implemented)
+
+### Goal
+Make the resident portal usable by people with low digital literacy (first-time
+smartphone users, seniors, low reading confidence) without changing the core
+request/tracking/verification workflow.
+
+### Guiding principles
+- One thing at a time: break the long form into short, clearly numbered steps.
+- Plain bilingual wording (English + Filipino; ask whether Hiligaynon is needed
+  for Barangay Estefania) with examples instead of jargon.
+- Tap, don't type: big tappable choices, fewer free-text fields, larger text.
+- Never lose the reference number: copy / print / QR / "remember on this device".
+- Human help always visible: office hours, location, contact, "ask staff to help".
+- Works on cheap phones and slow data: no heavy assets, high contrast, 48px targets.
+
+### Phase 1 — Quick wins (no DB changes, main portal first)
+1. **Plain bilingual copy**: add Filipino labels/hints beside English (e.g.
+   "First Name / Unang Pangalan", "Birthdate / Kaarawan", "Address / Tirahan").
+   Explain confusing document names with one-line descriptions (Cedula, Good
+   Moral, First-Time Jobseeker, Business Clearance).
+2. **"Which document do I need?" helper**: short plain-language guide or 3-4
+   simple questions above the form mapping to the right document type, plus
+   "Not sure? Ask barangay staff."
+3. **Step-by-step form (3 steps)**: 1) What do you need? 2) Your details
+   3) Review & submit. Progress label ("Step 1 of 3"), Back/Next, keep values
+   when moving between steps, validate per step.
+4. **Larger controls**: replace document-type and sex dropdowns with big visible
+   radio tiles/cards; keep 16px+ inputs (avoid iOS zoom), 48px tap targets,
+   clear focus states, `aria-describedby` for hints/errors.
+5. **Friendlier errors**: inline message under the exact field + red summary at
+   top; focus/scroll to first invalid field; plain wording; green check for
+   completed required fields. Show computed age ("Age 24 — eligible") beside
+   birthdate hint.
+6. **Reference number safety**:
+   - Success screen: large reference number, "Copy" button, "Print / Save claim
+     stub" (print CSS), QR, and plain next steps ("Wait for review → check
+     status → bring ID when claiming").
+   - Track page: example format `IND-YYYYMMDD-XXXXXX`, auto-uppercase and strip
+     spaces/punctuation, "Where do I find this?" help, link/QR that prefills
+     `ref` (`track.php?ref=...`, last name still required).
+   - Optional "Remember on this device" (localStorage of reference + last name
+     only, with a clear note and "Forget" button) to prefill Track.
+7. **Help card**: office hours/location/contact and "Ask a family member or
+   barangay staff to help you" near the form and on Track; "What to bring when
+   claiming" list.
+8. **Accessibility pass**: 320px phone width, Android Chrome, keyboard, screen
+   reader labels, contrast, 200% zoom, slow connection.
+
+### Phase 2 — Assisted channels (small features, staff side)
+- Staff "New request (walk-in/assisted)" encoding form reusing the same
+  validation, with immediate printable claim stub.
+- "Reprint claim stub" from the staff dashboard (also useful when residents
+  lose their reference).
+- Printable one-page "Paano mag-request" flyer with big steps + portal QR code
+  for the barangay hall / purok bulletin boards.
+- Optional SMS notification only if a real gateway is available; InfinityFree
+  has no built-in SMS/email — treat as future/out of scope unless provided.
+
+### Phase 3 — Test with real users
+- Usability test with ~5 residents (include seniors / first-time smartphone
+  users): task = request a document and track it with no help. Measure
+  completion, time, and where they get stuck.
+- Short Filipino feedback form; fix top 3 friction points.
+- Re-run `php tests/unit.php` and manual checklist on both phone and desktop.
+
+### Open questions before implementing
+- Language: Filipino only, or Filipino + Hiligaynon (Bacolod/Brgy. Estefania)?
+- Apply Phase 1 to main portal only, or also adapt the clearance-only capstone?
+- Start with Phase 1 step-by-step form + bilingual copy?
