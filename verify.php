@@ -243,7 +243,7 @@ if ($result) {
       </dd>
     </dl>
 
-    <p class="statement">This e-copy was verified and issued under the authority of the Punong Barangay. The short fingerprint printed on the certificate must match the fingerprint shown on this page.</p>
+    <p class="statement">This is a capstone demo record, not an official issuance. The short fingerprint printed on the certificate must match the fingerprint shown on this page.</p>
     <p class="note">For privacy, this page shows only the details needed to verify the certificate. It does not show the holder's address, birthdate, or contact details. Do not rely on a certificate whose printed fingerprint does not match this page, or that shows different details from the record above.</p>
   </section>
   <?php else: ?>
