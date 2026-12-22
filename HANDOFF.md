@@ -4,9 +4,10 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
-- Latest slice (2026-12-23, `kilo-work`, NOT deployed): Phase 4 1A+1B + survey button + edit-certificate preview fix — committed and pushed (see "Phase 4 slice 1" below). Needs deploy + admin DB Upgrade (for `certificate_edits`).
+- Latest slice (2026-12-23, `kilo-work`, NOT deployed): Phase 4 1A+1B + survey button + edit-certificate preview fix — committed and pushed (see "Phase 4 slice 1" below). Needs deploy; live DB migration is already applied.
 - Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED and DEPLOYED on main `kilo-work` (`a4968f2`); deploy completed 2026-12-22. Capstone port + Phase 3 usability test still pending.
-- Live DB migration — still pending user action. This device cannot reach the InfinityFree DB (host does not resolve; free hosting blocks remote MySQL), so `staff/db-upgrade.php` was added: admin-only, additive, idempotent, runs the `docs/MIGRATION.md` statements from the browser. Path: Staff accounts → Database Upgrade, type `UPGRADE`.
+- Live DB migration — APPLIED on live InfinityFree DB via `staff/db-upgrade.php` (typed `UPGRADE`, DB exported first for backup): `certificate_edits` table + all additive columns/indexes applied. Certificate QR verification and certificate editing are now usable.
+- Proot clone note (2026-12-23): the Ubuntu proot clone had separate local commits (531b0b7, 4884163, 534003e) that marked the migration applied and made a simpler hardcoded 1A+1B attempt. Their factual migration-applied updates were folded in here; the simpler 1A+1B code is superseded by `86c1ada` (server-side versioned notice, configurable targets) so the proot clone is reset to `origin/kilo-work`.
 - Work split / execution plan for `kilo-work` — see workspace-root `WORK_BREAKDOWN.md` ("Execution plan for `kilo-work`", 2026-12-23): streams S1–S6, action checklist, course, and shared-file rules. Main work stays with the primary agent; no heavy decisions delegated.
 - Phase 4 Government Readiness & Grant Features — PLANNED in workspace-root `PHASE4_GOVERNMENT_READINESS_PLAN.md` (proposed; awaiting approval; no code/migration yet); `docs/LOW_DIGITAL_LITERACY_PLAN.md` links to it.
 - Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
@@ -148,17 +149,17 @@ Modified files:
 Rules followed:
 - Work only on kilo-work branch.
 - No passwords, keys or resident data in files.
-- Did NOT run or deploy any migration (schema.sql + MIGRATION.md only; migration must be applied manually before using the edit feature on existing installs).
+- Migration applied via `staff/db-upgrade.php` (UPGRADE confirmation) on live InfinityFree DB; DB exported first for backup.
 - Did not change existing secrets; old unedited certificates are unaffected.
 ## Plan
 1. Stay on `kilo-work` (already there).
-2. Apply the `certificate_edits` migration (docs/MIGRATION.md) on staging before production use — BLOCKED: no local MySQL client/database; `config/database.php` is gitignored and not present locally. Run the `certificate_edits` CREATE TABLE (and any not-yet-applied ALTER TABLE statements) on the live/staging InfinityFree database via phpMyAdmin, then confirm before proceeding. See docs/MIGRATION.md section 2.
+2. Apply the `certificate_edits` migration (docs/MIGRATION.md) — DONE: `staff/db-upgrade.php` run with `UPGRADE` confirmation on live InfinityFree DB; DB exported first for backup. `certificate_edits` table + all additive columns/indexes applied.
 3. Re-run baseline checks after any further change.
 4. Update this file before stopping.
 ## Deployment status (main site)
 - Low-digital-literacy release (`a4968f2`) — deployed 2026-12-22, deploy verified complete.
 - Admin database upgrade page (`39ec011`) — deploying 2026-12-22.
-- Editable Certificate + privacy consent — code deployed; need the DB migration to be usable.
+- Editable Certificate + privacy consent — code deployed, migration applied, **now usable**.
 - Google Search Console review — pending (client-side "Dangerous site" flag, not a server error).
 - Clearance capstone (`capstone-clearance`) — separate live site, deployed; accessibility port pending.
 
@@ -318,7 +319,7 @@ main portal first, Phase 1 then Phase 2 excluding SMS, then Phase 3 test).
 Implemented on `main` branch `kilo-work`; **not deployed yet**. No schema change in this slice.
 
 ### 1A — Consent on step 1 + versioned privacy notice
-- `index.html`: privacy consent checkbox moved from step 3 to the end of step 1; step 3 now shows a bilingual reminder with a link to `privacy.php`; JS `validateStep(1)` checks consent, `stepForField("consent")` returns 1.
+- `index.html`: privacy consent checkbox moved from step 3 to the end of step 1; step 3 now shows a bilingual reminder with a link to `privacy.php`; JS `validateStep(1)` checks consent, `stepForField("consent")` returns 1. Step 1 also has a collapsible "How long does processing take?" card filled live from `api/portal-info.php` (configured per-document days), and the consent label shows the configured notice version (`Privacy Notice v1.0`).
 - `config/settings.php`: new settings `privacy_notice_version` (default `"1.0"`, max 20 chars) and `privacy_notice_effective` (optional valid `YYYY-MM-DD`).
 - `config/requests.php`: `request_create()` reads `privacy_notice_version` from settings instead of hard-coding `"1.0"`.
 - `privacy.php`: shows configured version + effective date; retention text clarified (process/release + records-retention schedule); reads settings when DB is available, falls back to 1.0.
@@ -328,6 +329,7 @@ Implemented on `main` branch `kilo-work`; **not deployed yet**. No schema change
 ### 1B — Processing-time targets (Citizen's Charter)
 - New `config/processing.php`: per-document working days, working-day calendar (`office_workdays`, default Mon–Fri), holiday closures (`office_holidays`, one `YYYY-MM-DD` per line), `processing_target_date()`, `processing_target_info()`, `processing_is_overdue()`, bilingual labels. Zero days = same day.
 - `config/settings.php` + `staff/settings.php`: settings `processing_days_<type>` (0–30), `office_workdays[]` checkboxes, `office_holidays` textarea; defaults 1 day except business 2 days.
+- `api/portal-info.php` (new): public read-only JSON with `privacy_notice_version`, `processing_targets` (per document: days + bilingual label), `survey_url`.
 - `api/submit-request.php`: success JSON includes `processing_days`, `processing_target_date`, `processing_target_display`, `processing_target_en`, `processing_target_fil`, `survey_url`.
 - `index.html`: success screen shows target release line (bilingual).
 - `track.php`: shows target release line and flags overdue pending requests.

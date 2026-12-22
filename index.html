@@ -384,6 +384,15 @@
             <span class="lbl-fil" lang="fil">Pumili ng isang dokumento, pagkatapos ay piliin ang dahilan.</span>
           </p>
 
+          <details class="helper-card" id="processing-times-card" hidden>
+            <summary><span class="lbl-en">How long does processing take?</span><span class="lbl-fil" lang="fil">Gaano katagal ang pagproseso?</span></summary>
+            <div class="helper-list" id="processing-times-list" style="grid-template-columns: 1fr;"></div>
+            <p class="helper-note bi-block">
+              <span class="lbl-en">Counted in working days and shown again on your claim stub. Actual release may depend on office volume and complete requirements.</span>
+              <span class="lbl-fil" lang="fil">Bilang ng araw ng trabaho at makikita muli sa iyong claim stub. Ang aktwal na paglabas ay maaaring depende sa dami ng kahilingan at kumpletong kinakailangan.</span>
+            </p>
+          </details>
+
           <div class="field">
             <span id="doc-label" style="display:block; font-size:calc(14px * var(--portal-ts, 1)); font-weight:600; margin-bottom:6px;">
               <span class="lbl-en">Document Type *</span><span class="lbl-fil" lang="fil">Uri ng Dokumento *</span>
@@ -454,8 +463,8 @@
             <label class="consent-label" for="consent">
               <input type="checkbox" id="consent" name="consent" value="1" required aria-describedby="err-consent" />
               <span>
-                <span class="lbl-en">I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
-                <span class="lbl-fil" lang="fil">Nabasa ko ang <a href="privacy.php" target="_blank" rel="noopener">Paunawa sa Privacy</a> at pumapayag ako sa pagproseso ng aking personal na data.</span>
+                <span class="lbl-en">I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a><span class="js-notice-version"></span> and consent to the processing of my personal data under the Data Privacy Act of 2012 (RA 10173).</span>
+                <span class="lbl-fil" lang="fil">Nabasa ko ang <a href="privacy.php" target="_blank" rel="noopener">Paunawa sa Privacy</a><span class="js-notice-version"></span> at pumapayag ako sa pagproseso ng aking personal na data ayon sa Data Privacy Act of 2012 (RA 10173).</span>
               </span>
             </label>
             <p class="field-error" id="err-consent" data-error-for="consent" role="alert"></p>
@@ -723,6 +732,7 @@
       let currentStep = 1;
       let lastOffice = null;
       let lastSuccess = null;
+      let lastPortalInfo = null;
 
       function lang() {
         return (window.PortalUI && PortalUI.getLang()) || "bilingual";
@@ -758,6 +768,41 @@
         return String(value == null ? "" : value).replace(/[<>&"']/g, ch => ({
           "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;"
         }[ch]));
+      }
+
+      // ---- Public portal info: privacy notice version + processing targets ----
+      function renderPortalInfo() {
+        if (!lastPortalInfo) { return; }
+        const version = String(lastPortalInfo.privacy_notice_version || "").trim();
+        if (version) {
+          document.querySelectorAll(".js-notice-version").forEach(el => { el.textContent = " v" + version; });
+        }
+        const card = document.getElementById("processing-times-card");
+        const list = document.getElementById("processing-times-list");
+        if (!card || !list || !Array.isArray(lastPortalInfo.processing_targets)) { return; }
+        list.innerHTML = "";
+        lastPortalInfo.processing_targets.forEach(item => {
+          const type = String(item.document_type || "");
+          if (!DOC_EN[type]) { return; }
+          const row = document.createElement("div");
+          row.className = "helper-btn";
+          row.style.pointerEvents = "none";
+          row.style.borderStyle = "dashed";
+          row.style.background = "#fbfcfd";
+          const body = document.createElement("span");
+          body.className = "choice-body";
+          const title = document.createElement("span");
+          title.className = "choice-title";
+          title.textContent = docLabel(type);
+          const desc = document.createElement("span");
+          desc.className = "choice-desc";
+          desc.textContent = tr(String(item.en || ""), String(item.fil || ""));
+          body.appendChild(title);
+          body.appendChild(desc);
+          row.appendChild(body);
+          list.appendChild(row);
+        });
+        if (list.children.length) { card.hidden = false; }
       }
 
       // ---- Office status ----
@@ -1417,11 +1462,21 @@
         updateAgeHint();
         updateDetailsRequirement();
         showStep(currentStep);
+        renderPortalInfo();
         if (lastSuccess) { renderSuccess(lastSuccess); }
       });
 
       updateType();
       showStep(1);
+      fetch("api/portal-info.php", { cache: "no-store" })
+        .then(res => res.json())
+        .then(data => {
+          if (data && !data.error) {
+            lastPortalInfo = data;
+            renderPortalInfo();
+          }
+        })
+        .catch(() => {});
     })();
   </script>
 <script id="submit-guard">
