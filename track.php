@@ -7,6 +7,8 @@ require_once __DIR__ . "/config/database.php";
 require_once __DIR__ . "/config/ratelimit.php";
 require_once __DIR__ . "/config/office.php";
 require_once __DIR__ . "/config/schema.php";
+require_once __DIR__ . "/config/settings.php";
+require_once __DIR__ . "/config/processing.php";
 
 function track_h(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
@@ -103,6 +105,23 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
 $posted = ($_SERVER["REQUEST_METHOD"] === "POST");
 $rememberChecked = !empty($_POST["remember_device"]);
 $docPair = $result ? ($docLabels[$result["document_type"] ?? ""] ?? ["Barangay Document", "Dokumento ng Barangay"]) : ["", ""];
+
+$targetInfo = null;
+$surveyUrl = "";
+if ($result) {
+    try {
+        $trackSettings = get_settings($pdo);
+        $targetInfo = processing_target_info(
+            $trackSettings,
+            (string) ($result["created_at"] ?? ""),
+            (string) ($result["document_type"] ?? ""),
+            $status
+        );
+        $surveyUrl = trim((string) ($trackSettings["survey_url"] ?? ""));
+    } catch (Throwable $e) {
+        error_log("Track settings failed: " . $e->getMessage());
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -152,6 +171,7 @@ $docPair = $result ? ($docLabels[$result["document_type"] ?? ""] ?? ["Barangay D
   .status-box strong { display: block; font-size: calc(18px * var(--portal-ts, 1)); margin-bottom: 3px; }
   .remarks { margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: calc(14.5px * var(--portal-ts, 1)); overflow-wrap: anywhere; }
   .meta { font-size: calc(13.5px * var(--portal-ts, 1)); color: var(--muted); margin-top: 10px; }
+  .target-line.overdue { color: #a61b1b; font-weight: 700; }
   .privacy { font-size: calc(12.5px * var(--portal-ts, 1)); color: var(--muted); margin-top: 12px; }
   .capstone-notice { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #fff6e0; color: #8a5300; border: 1px solid #f2d18b; font-size: calc(14px * var(--portal-ts, 1)); font-weight: 600; text-align: center; }
   .hint { display: block; font-size: calc(13px * var(--portal-ts, 1)); color: var(--muted); margin-top: 6px; font-weight: 400; }
@@ -298,6 +318,13 @@ $docPair = $result ? ($docLabels[$result["document_type"] ?? ""] ?? ["Barangay D
     </p>
     <p class="muted" style="margin-bottom:0;"><span class="lbl-en">Submitted</span><span class="lbl-fil" lang="fil">Isinumite</span> <?= track_h($result["created_at"] ?? "") ?></p>
 
+    <?php if ($targetInfo && $targetInfo["date"] !== ""): ?>
+      <div class="meta target-line<?= $targetInfo["overdue"] ? " overdue" : "" ?>">
+        <span class="lbl-en">Target release: <?= track_h($targetInfo["en"]) ?> (<?= track_h($targetInfo["display"]) ?>)<?= $targetInfo["overdue"] ? " — past the target date" : "" ?></span>
+        <span class="lbl-fil" lang="fil">Target na paglabas: <?= track_h($targetInfo["fil"]) ?> (<?= track_h($targetInfo["display"]) ?>)<?= $targetInfo["overdue"] ? " — lumampas na sa target na petsa" : "" ?></span>
+      </div>
+    <?php endif; ?>
+
     <div class="status-box bi-block <?= track_h($status) ?>">
       <strong><span class="lbl-en"><?= track_h($statusInfo[0]) ?></span><span class="lbl-fil" lang="fil"><?= track_h($statusInfo[2]) ?></span></strong>
       <span class="lbl-en"><?= track_h($statusInfo[1]) ?></span>
@@ -329,6 +356,14 @@ $docPair = $result ? ($docLabels[$result["document_type"] ?? ""] ?? ["Barangay D
       <p class="meta bi-block">
         <span class="lbl-en">You may visit or call the barangay office if you need help understanding this decision.</span>
         <span class="lbl-fil" lang="fil">Maaari kang bumisita o tumawag sa opisina ng barangay kung kailangan mo ng tulong sa pag-unawa sa desisyong ito.</span>
+      </p>
+    <?php endif; ?>
+
+    <?php if ($surveyUrl !== "" && preg_match('#^https://#i', $surveyUrl)): ?>
+      <p style="margin:14px 0 0;">
+        <a class="btn btn-secondary" href="<?= track_h($surveyUrl) ?>" target="_blank" rel="noopener">
+          <span class="lbl-en">Help us improve: short survey</span><span class="lbl-fil" lang="fil">Tumulong sa pagpapabuti: maikling survey</span>
+        </a>
       </p>
     <?php endif; ?>
   </section>

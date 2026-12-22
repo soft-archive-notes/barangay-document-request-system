@@ -3,6 +3,7 @@
 // assisted/walk-in encoding form. Keep this list in sync with index.html.
 
 require_once __DIR__ . "/schema.php";
+require_once __DIR__ . "/settings.php";
 
 function request_document_types(): array {
     return [
@@ -110,6 +111,16 @@ function request_validate(array $input, bool $requireConsent = true): array {
  * Throws on database errors so callers can roll back / report.
  */
 function request_create(PDO $pdo, array $data): array {
+    $privacyVersion = "1.0";
+    try {
+        $configured = trim((string) (get_settings($pdo)["privacy_notice_version"] ?? ""));
+        if ($configured !== "") {
+            $privacyVersion = $configured;
+        }
+    } catch (Throwable $e) {
+        error_log("Privacy notice version lookup failed: " . $e->getMessage());
+    }
+
     $pdo->beginTransaction();
     try {
         // The consent columns come from the migration, so fall back to the
@@ -126,7 +137,7 @@ function request_create(PDO $pdo, array $data): array {
             $params = [
                 $data["first"], $data["middle"], $data["last"], $data["sex"], $data["birthdate"],
                 $data["address"], $data["document_type"], $data["purpose"], $data["details"],
-                "1.0",
+                $privacyVersion,
             ];
         } else {
             $sql = "INSERT INTO requests

@@ -131,3 +131,59 @@ Port only what the pilot needs; do **not** merge main into it.
 `config/schema.php` (`db_has_column`, `db_table_columns`), `config/settings.php` (`get_settings`/`set_setting`),
 `staff/auth.php` (`log_action`, `check_token`, `page_top`), `config/ratelimit.php`,
 `config/office.php`, `assets/vendor/qrcode.min.js`, `staff/claim-stub.php`, `flyer.php`.
+
+---
+
+## Execution plan for `kilo-work` (2026-12-23)
+
+Goal: finish everything on the main portal first (branch `kilo-work`), one
+small verified slice at a time. The capstone branch only receives the proven
+parts afterward.
+
+### Workstreams (divided so they can run in parallel)
+
+| Stream | Tasks | Owns (shared files) | Can run in parallel? |
+|---|---|---|---|
+| **S1 — Compliance slice** | 1A consent on step 1 + versioned notice, 1B processing targets, survey button, edit-certificate fix | `index.html`, `privacy.php`, `config/settings.php`, `config/processing.php`, `config/requests.php` | Done this pass |
+| **S2 — Audit log** | 1F hash chain, extra action logging | `config/schema.php`, `staff/logs.php`, `staff/auth.php`, `staff/dashboard.php` | After S1 commits; own files |
+| **S3 — Verification + retention** | 1H tombstones, 1I minimal QR + expiry/revocation | `verify.php`, `config/verification.php`, `staff/edit-certificate.php`, `staff/certificate.php` | Parallel with S2 only if `schema.sql`/migration edits are coordinated |
+| **S4 — Analytics** | 1C source column, 1K reports, 1L treasurer CSV | new `staff/reports.php` (isolated) | After Group B migration; safe parallel |
+| **S5 — Fees / OR** | 1J fee fields, release flow, 1E release log | `staff/dashboard.php`, new `staff/release-log.php` | Serialize with S2 on dashboard |
+| **S6 — White-label / backup** | 1C profile import/export, 1D backup page, docs | new files + `config/settings.php` | Last; low risk |
+
+### Action checklist for the current slice (2026-12-23)
+
+- [x] Move privacy consent checkbox to Step 1; keep a reminder on Step 3
+- [x] Server still requires consent; request stores configurable notice version
+- [x] Admin setting for privacy notice version + effective date
+- [x] Processing-time targets: per-document working days, workdays, holidays
+- [x] Show target release date on success screen, Track page, claim stub, staff dashboard (overdue highlighted)
+- [x] Admin setting for survey link; button on success screen + Track result
+- [x] Fix edit-certificate: Preview no longer resets fields/reason; Save error explains missing migration
+- [x] Unit tests for processing targets, survey URL, privacy settings
+- [x] `docs/SURVEY_PLAN.md` written (tool choice, questions, analysis, privacy)
+- [ ] Deploy `kilo-work` (needs go-ahead; then run DB upgrade in admin)
+- [ ] Verify live: submit request on phone, check target line, Track page, survey button
+- [ ] Then start S2/S3 (Group B migration bundle) in one branch pass
+- [ ] Port proven slices to `capstone-clearance` (Track 2)
+
+### Course (order to follow)
+
+1. Commit + push this slice → deploy `kilo-work` → admin runs **Database Upgrade**.
+2. Build Group B (audit hash chain, source column, retention/tombstone, minimal
+   QR, fees/OR) as **one migration bundle** and update `schema.sql` +
+   `docs/MIGRATION.md` + `staff/db-upgrade.php` together.
+3. Analytics dashboard (`staff/reports.php`) on top of the source column.
+4. Capstone port: accessibility → purpose chips → rejection templates → masked
+   verify → anonymous UX metrics.
+5. Usability test + survey (30–50 respondents) → write findings + fixes.
+
+### Rules for keeping this small
+
+- One stream at a time on shared files (`index.html`, `staff/dashboard.php`,
+  `config/settings.php`, `schema.sql`, `docs/MIGRATION.md`).
+- Every migration gets added to `schema.sql`, `docs/MIGRATION.md`, and the
+  `upgrade_steps()` list in `staff/db-upgrade.php` in the same commit.
+- New standalone pages (`reports.php`, `backup.php`, `release-log.php`) can be
+  delegated/parallelized because they don't edit shared files.
+- Commit + push after every slice; deploy only when told.

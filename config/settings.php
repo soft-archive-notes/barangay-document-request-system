@@ -23,6 +23,24 @@ function barangay_settings_defaults(): array {
         "app_base_url" => "",
         // Randomly named captain signature image under staff/signatures/.
         "captain_signature_file" => "",
+        // Privacy notice version + effective date shown on privacy.php and
+        // stored with each new request (RA 10173 consent record).
+        "privacy_notice_version" => "1.0",
+        "privacy_notice_effective" => "",
+        // Optional feedback/survey form URL (JotForm, Google Forms, etc.).
+        "survey_url" => "",
+        // Citizen's Charter processing targets in working days per document.
+        "processing_days_indigency" => "1",
+        "processing_days_clearance" => "1",
+        "processing_days_residency" => "1",
+        "processing_days_business" => "2",
+        "processing_days_good_moral" => "1",
+        "processing_days_jobseeker" => "1",
+        "processing_days_cedula" => "1",
+        // Working days: 1 = Monday ... 7 = Sunday.
+        "office_workdays" => "1,2,3,4,5",
+        // One YYYY-MM-DD holiday closure per line.
+        "office_holidays" => "",
     ];
 }
 
@@ -119,6 +137,94 @@ function settings_validate_input(array $input): array {
         $watermark = "1";
     }
     $clean["watermark_enabled"] = $watermark;
+
+    // Privacy notice version + effective date (stored with each new request).
+    $noticeVersion = trim((string) ($input["privacy_notice_version"] ?? "1.0"));
+    if ($noticeVersion === "") {
+        $noticeVersion = "1.0";
+    }
+    if (mb_strlen($noticeVersion) > 20) {
+        $errors[] = "Privacy notice version must be 20 characters or fewer.";
+    }
+    $clean["privacy_notice_version"] = $noticeVersion;
+
+    $noticeEffective = trim((string) ($input["privacy_notice_effective"] ?? ""));
+    if ($noticeEffective !== "") {
+        $effDate = DateTime::createFromFormat("!Y-m-d", $noticeEffective);
+        if (!$effDate || $effDate->format("Y-m-d") !== $noticeEffective) {
+            $errors[] = "Privacy notice effective date must be a valid date (YYYY-MM-DD).";
+            $noticeEffective = "";
+        }
+    }
+    $clean["privacy_notice_effective"] = $noticeEffective;
+
+    // Optional feedback/survey link (JotForm, Google Forms, etc.).
+    $surveyUrl = trim((string) ($input["survey_url"] ?? ""));
+    if ($surveyUrl !== "") {
+        $parts = filter_var($surveyUrl, FILTER_VALIDATE_URL) ? parse_url($surveyUrl) : false;
+        if (mb_strlen($surveyUrl) > 300) {
+            $errors[] = "Survey link must be 300 characters or fewer.";
+        } elseif (!$parts || empty($parts["host"])
+            || !preg_match('#^https://#i', $surveyUrl)
+            || isset($parts["user"]) || isset($parts["pass"])) {
+            $errors[] = "Survey link must be a valid https:// address (for example https://forms.gle/...).";
+        }
+    }
+    $clean["survey_url"] = $surveyUrl;
+
+    // Processing-time targets in working days (Citizen's Charter).
+    $defaults = barangay_settings_defaults();
+    foreach ($defaults as $key => $defaultVal) {
+        if (strpos($key, "processing_days_") !== 0) {
+            continue;
+        }
+        $rawDays = $input[$key] ?? $defaultVal;
+        $rawDays = trim((string) $rawDays);
+        if ($rawDays === "") {
+            $rawDays = $defaultVal;
+        }
+        if (!preg_match('/^\d{1,2}$/', $rawDays) || (int) $rawDays > 30) {
+            $errors[] = "Processing days must be a whole number from 0 to 30.";
+            $rawDays = $defaultVal;
+        }
+        $clean[$key] = (string) (int) $rawDays;
+    }
+
+    $workdaysRaw = $input["office_workdays"] ?? [1, 2, 3, 4, 5];
+    if (!is_array($workdaysRaw)) {
+        $workdaysRaw = explode(",", (string) $workdaysRaw);
+    }
+    $workdays = [];
+    foreach ($workdaysRaw as $day) {
+        $dayNum = (int) trim((string) $day);
+        if ($dayNum >= 1 && $dayNum <= 7 && !in_array($dayNum, $workdays, true)) {
+            $workdays[] = $dayNum;
+        }
+    }
+    sort($workdays);
+    if (!$workdays) {
+        $errors[] = "Choose at least one working day.";
+        $workdays = [1, 2, 3, 4, 5];
+    }
+    $clean["office_workdays"] = implode(",", $workdays);
+
+    $holidaysRaw = str_replace(["\r\n", "\r"], "\n", (string) ($input["office_holidays"] ?? ""));
+    $holidays = [];
+    foreach (setting_lines($holidaysRaw) as $line) {
+        $hDate = DateTime::createFromFormat("!Y-m-d", $line);
+        if (!$hDate || $hDate->format("Y-m-d") !== $line) {
+            $errors[] = "Holidays must use YYYY-MM-DD, one per line (invalid: " . $line . ").";
+            break;
+        }
+        if (!in_array($line, $holidays, true)) {
+            $holidays[] = $line;
+        }
+    }
+    if (count($holidays) > 100) {
+        $errors[] = "Enter at most 100 holiday dates.";
+        $holidays = array_slice($holidays, 0, 100);
+    }
+    $clean["office_holidays"] = implode("\n", $holidays);
 
     return [$clean, $errors];
 }

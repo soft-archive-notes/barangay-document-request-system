@@ -163,6 +163,9 @@
     .review-list { margin: 0; }
     .consent-label { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; line-height: 1.45; }
     .consent-label input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+    .consent-reminder { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-subtle); border: 1px solid var(--border); font-size: calc(13.5px * var(--portal-ts, 1)); }
+    .consent-reminder a { font-weight: 700; }
+    .target-note { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-subtle); border: 1px solid var(--border); font-weight: 700; font-size: calc(14px * var(--portal-ts, 1)); }
     .warn-text { margin: 6px 0 0; color: #8a5300; background: var(--limited-bg); border: 1px solid #f2d18b; border-radius: 8px; padding: 8px 10px; font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 600; }
 
     /* Saved details + success */
@@ -447,6 +450,17 @@
             <p class="field-error" id="err-purpose" data-error-for="purpose" role="alert"></p>
           </div>
 
+          <div class="field">
+            <label class="consent-label" for="consent">
+              <input type="checkbox" id="consent" name="consent" value="1" required aria-describedby="err-consent" />
+              <span>
+                <span class="lbl-en">I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
+                <span class="lbl-fil" lang="fil">Nabasa ko ang <a href="privacy.php" target="_blank" rel="noopener">Paunawa sa Privacy</a> at pumapayag ako sa pagproseso ng aking personal na data.</span>
+              </span>
+            </label>
+            <p class="field-error" id="err-consent" data-error-for="consent" role="alert"></p>
+          </div>
+
           <div class="step-nav">
             <button type="button" class="btn btn-primary" id="next-1">
               <span class="lbl-en">Next: Your details &rarr;</span><span class="lbl-fil" lang="fil">Susunod: Iyong detalye &rarr;</span>
@@ -538,14 +552,10 @@
           <dl class="review-box review-list" id="review-list" aria-live="polite"></dl>
 
           <div class="field">
-            <label class="consent-label" for="consent">
-              <input type="checkbox" id="consent" name="consent" value="1" required aria-describedby="err-consent" />
-              <span>
-                <span class="lbl-en">I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
-                <span class="lbl-fil" lang="fil">Nabasa ko ang <a href="privacy.php" target="_blank" rel="noopener">Paunawa sa Privacy</a> at pumapayag ako sa pagproseso ng aking personal na data.</span>
-              </span>
-            </label>
-            <p class="field-error" id="err-consent" data-error-for="consent" role="alert"></p>
+            <p class="consent-reminder bi-block">
+              <span class="lbl-en">Privacy consent was given on Step 1. You may <a href="privacy.php" target="_blank" rel="noopener">review the Privacy Notice</a> again before submitting.</span>
+              <span class="lbl-fil" lang="fil">Naibigay ang pahintulot sa privacy sa Hakbang 1. Maaari mong <a href="privacy.php" target="_blank" rel="noopener">balikan ang Paunawa sa Privacy</a> bago isumite.</span>
+            </p>
           </div>
 
           <div class="field">
@@ -947,6 +957,7 @@
         if (step === 1) {
           if (!selectedType()) { fail("document_type"); }
           if (!purposeEl.value) { fail("purpose"); }
+          if (!consentEl.checked) { fail("consent"); }
         } else if (step === 2) {
           if (!firstEl.value.trim()) { fail("first"); }
           if (!lastEl.value.trim()) { fail("last"); }
@@ -958,15 +969,12 @@
           const details = detailsEl.value.trim();
           if (selectedType() === "business" && !details) { fail("details"); }
           if (purposeEl.value === "Other" && !details) { fail("details"); }
-        } else if (step === 3) {
-          if (!consentEl.checked) { fail("consent"); }
         }
         errors.forEach(e => showFieldError(e.field, fieldMessage(e.field)));
         return errors.length ? errors[0].field : null;
       }
       function stepForField(field) {
-        if (field === "document_type" || field === "purpose") { return 1; }
-        if (field === "consent") { return 3; }
+        if (field === "document_type" || field === "purpose" || field === "consent") { return 1; }
         return 2;
       }
       function focusField(field) {
@@ -1124,6 +1132,15 @@
         note.textContent = tr("Save your reference number. Take a screenshot, write it down, or print the claim stub.", "Itago ang reference number. Kunan ng screenshot, isulat, o i-print ang claim stub.");
         feedbackEl.appendChild(note);
 
+        if (data.processing_target_display) {
+          const target = document.createElement("p");
+          target.className = "target-note";
+          const targetEn = "Target release: " + (data.processing_target_en || "") + " (" + data.processing_target_display + ")";
+          const targetFil = "Target na paglabas: " + (data.processing_target_fil || "") + " (" + data.processing_target_display + ")";
+          target.textContent = tr(targetEn, targetFil);
+          feedbackEl.appendChild(target);
+        }
+
         const actions = document.createElement("div");
         actions.className = "success-actions";
         const printBtn = document.createElement("button");
@@ -1141,6 +1158,15 @@
           trackLink.href = "track.php?ref=" + encodeURIComponent(ref);
           trackLink.textContent = tr("Track this request", "Subaybayan ito");
           actions.appendChild(trackLink);
+        }
+        if (data.survey_url && /^https:\/\//i.test(String(data.survey_url))) {
+          const surveyLink = document.createElement("a");
+          surveyLink.className = "btn btn-secondary";
+          surveyLink.href = String(data.survey_url);
+          surveyLink.target = "_blank";
+          surveyLink.rel = "noopener";
+          surveyLink.textContent = tr("Help us improve: short survey", "Tumulong sa pagpapabuti: maikling survey");
+          actions.appendChild(surveyLink);
         }
         feedbackEl.appendChild(actions);
 
@@ -1348,7 +1374,11 @@
               request_number: ref,
               resident_name: name,
               document_label: docLabel(docType),
-              submitted_date: submittedDate
+              submitted_date: submittedDate,
+              processing_target_display: data.processing_target_display || "",
+              processing_target_en: data.processing_target_en || "",
+              processing_target_fil: data.processing_target_fil || "",
+              survey_url: data.survey_url || ""
             });
             if (wantRemember && window.PortalUI) {
               try { PortalUI.storage.set(DETAILS_KEY, JSON.stringify(snapshot)); } catch (_e) {}

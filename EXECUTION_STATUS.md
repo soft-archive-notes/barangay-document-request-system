@@ -52,3 +52,18 @@ skipped, and a duplicate-column/key error is treated as "already present".
   signature upload, QR scan test).
 - Never edit `deploy.sh` while a deploy is running; it corrupts the running
   script (this happened to the 12:01 deploy on 2026-12-22).
+
+## 2026-12-23 — Phase 4 slice 1 (1A + 1B + survey link + edit-certificate fix)
+
+DONE on `kilo-work` (pushed, NOT deployed):
+- [x] 1A: consent moved to step 1 (+ step 3 reminder), versioned privacy notice setting shown on `privacy.php` and stored in `request_create()`.
+- [x] 1B: per-document processing days + workdays + holidays; target release shown on success screen, `track.php`, claim stub, dashboard (overdue highlighted).
+- [x] Survey link setting + button on success screen and Track result; `docs/SURVEY_PLAN.md`.
+- [x] `staff/edit-certificate.php`: preview keeps posted values/reason; save error explains missing `certificate_edits` table.
+- [x] `WORK_BREAKDOWN.md`: execution plan for `kilo-work` (streams S1–S6, action checklist, course).
+- [x] Checks: `php -l` clean, `php tests/unit.php` pass, inline JS `node --check` pass.
+
+NEXT:
+1. User go-ahead to deploy `kilo-work` (no new schema required for 1A/1B/survey, but certificate edit save still needs `certificate_edits` from the pending Database Upgrade).
+2. Admin runs Database Upgrade (if not done).
+3. Then S2/S3 (Group B migration bundle) on `kilo-work`, then capstone port (Track 2).

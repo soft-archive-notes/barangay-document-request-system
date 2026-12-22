@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/processing.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -48,6 +49,7 @@ $officeNote = trim((string) ($office["note"] ?? ""));
 $isNew = (string) ($_GET["created"] ?? "") === "1";
 $settings = get_settings($pdo);
 $trackUrl = rtrim(verification_base_url($settings), "/") . "/track.php?ref=" . rawurlencode($ref);
+$targetInfo = processing_target_info($settings, $created, (string) ($r["document_type"] ?? ""), $status);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -102,6 +104,9 @@ $trackUrl = rtrim(verification_base_url($settings), "/") . "/track.php?ref=" . r
       <tr><th>Document / Dokumento</th><td><?= h($docLabel) ?></td></tr>
       <tr><th>Status / Estado</th><td><?= h($statusLabel) ?></td></tr>
       <tr><th>Date requested / Petsa</th><td><?= h($created) ?></td></tr>
+      <?php if ($targetInfo["date"] !== ""): ?>
+      <tr><th>Target release / Target na paglabas</th><td><?= h($targetInfo["en"] . " (" . $targetInfo["display"] . ") / " . $targetInfo["fil"] . " (" . $targetInfo["display"] . ")") ?></td></tr>
+      <?php endif; ?>
       <tr><th>Office status / Estado ng opisina</th><td><?= h($officeLabel . ($officeNote !== "" ? " — " . $officeNote : "")) ?></td></tr>
     </table>
     <div class="qr" id="stub-qr" data-url="<?= h($trackUrl) ?>" aria-hidden="true"></div>

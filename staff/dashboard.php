@@ -1,6 +1,8 @@
 <?php
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/settings.php";
+require_once __DIR__ . "/../config/processing.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -11,6 +13,7 @@ if (!isset($_SESSION["staff_id"])) {
     exit;
 }
 
+$dashSettings = get_settings($pdo);
 $requestCols = db_table_columns($pdo, "requests");
 $hasRemarks = in_array("remarks", $requestCols, true)
     && in_array("processed_by", $requestCols, true)
@@ -413,6 +416,7 @@ echo '<style>
   .req-doc { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
   .req-name { font-weight: 700; font-size: 1rem; margin-bottom: 3px; overflow-wrap: anywhere; }
   .req-meta { font-size: 0.86rem; color: var(--label); line-height: 1.45; overflow-wrap: anywhere; }
+  .req-target.overdue { color: var(--bad); font-weight: 700; }
   .req-remarks { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--line-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
   .req-remark-field { display:block; width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:0.88rem; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
@@ -595,6 +599,19 @@ if (!$requests) {
         }
         $personLine = $bits ? '<br>' . h(implode(" · ", $bits)) : "";
 
+        $targetInfo = processing_target_info(
+            $dashSettings,
+            (string) ($r["created_at"] ?? ""),
+            (string) ($r["document_type"] ?? ""),
+            $status
+        );
+        $targetHtml = "";
+        if ($targetInfo["date"] !== "") {
+            $targetHtml = '<div class="req-meta req-target' . ($targetInfo["overdue"] ? " overdue" : "") . '" style="margin-top:5px; font-size:0.78rem;">Target release: '
+                . h($targetInfo["en"]) . ' — ' . h($targetInfo["display"])
+                . ($targetInfo["overdue"] ? ' · OVERDUE' : '') . '</div>';
+        }
+
         echo '<article class="req-card">
             <div class="req-head">
                 <strong class="req-num">' . h($r["request_number"]) . '</strong>
@@ -602,7 +619,8 @@ if (!$requests) {
             </div>
             <div class="req-doc">' . h($docLabel) . '</div>
             <div class="req-name">' . h($name) . '</div>
-            <div class="req-meta">' . h($r["address"]) . $personLine . '<br>Purpose: ' . h($purposeLine) . '</div>';
+            <div class="req-meta">' . h($r["address"]) . $personLine . '<br>Purpose: ' . h($purposeLine) . '</div>
+            ' . $targetHtml;
 
         $remarks = trim((string) ($r["remarks"] ?? ""));
         $processedBy = trim((string) ($r["processed_by"] ?? ""));

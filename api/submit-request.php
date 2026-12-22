@@ -8,6 +8,8 @@ date_default_timezone_set("Asia/Manila");
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/ratelimit.php";
 require_once __DIR__ . "/../config/requests.php";
+require_once __DIR__ . "/../config/settings.php";
+require_once __DIR__ . "/../config/processing.php";
 
 // Slow down spam: at most 8 requests per visitor and 60 in total every 10 minutes
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -41,11 +43,21 @@ if ($errors) {
 try {
     $created = request_create($pdo, $data);
 
+    $settings = get_settings($pdo);
+    $targetInfo = processing_target_info($settings, date("Y-m-d H:i:s"), (string) $data["document_type"], "pending");
+
     // Return successful response
     echo json_encode([
         "success" => true,
         "request_number" => $created["reference"],
         "message" => "Request submitted successfully.",
+        "processing_days" => $targetInfo["days"],
+        "processing_target_date" => $targetInfo["date"],
+        "processing_target_display" => $targetInfo["display"],
+        "processing_target_en" => $targetInfo["en"],
+        "processing_target_fil" => $targetInfo["fil"],
+        "survey_url" => (string) ($settings["survey_url"] ?? ""),
+        "privacy_notice_version" => (string) ($settings["privacy_notice_version"] ?? "1.0"),
     ]);
 } catch (Throwable $e) {
     error_log($e->getMessage());

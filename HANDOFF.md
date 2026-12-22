@@ -4,9 +4,10 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
+- Latest slice (2026-12-23, `kilo-work`, NOT deployed): Phase 4 1A+1B + survey button + edit-certificate preview fix — committed and pushed (see "Phase 4 slice 1" below). Needs deploy + admin DB Upgrade (for `certificate_edits`).
 - Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED and DEPLOYED on main `kilo-work` (`a4968f2`); deploy completed 2026-12-22. Capstone port + Phase 3 usability test still pending.
-- Live DB migration — the last unfinished step. This device cannot reach the InfinityFree DB (host does not resolve; free hosting blocks remote MySQL), so `staff/db-upgrade.php` was added: admin-only, additive, idempotent, runs the `docs/MIGRATION.md` statements from the browser. Path: Staff accounts → Database Upgrade, type `UPGRADE`.
-- Work split — see workspace-root `WORK_BREAKDOWN.md` (tracks 0–3, owners, dependencies, decision queue).
+- Live DB migration — still pending user action. This device cannot reach the InfinityFree DB (host does not resolve; free hosting blocks remote MySQL), so `staff/db-upgrade.php` was added: admin-only, additive, idempotent, runs the `docs/MIGRATION.md` statements from the browser. Path: Staff accounts → Database Upgrade, type `UPGRADE`.
+- Work split / execution plan for `kilo-work` — see workspace-root `WORK_BREAKDOWN.md` ("Execution plan for `kilo-work`", 2026-12-23): streams S1–S6, action checklist, course, and shared-file rules. Main work stays with the primary agent; no heavy decisions delegated.
 - Phase 4 Government Readiness & Grant Features — PLANNED in workspace-root `PHASE4_GOVERNMENT_READINESS_PLAN.md` (proposed; awaiting approval; no code/migration yet); `docs/LOW_DIGITAL_LITERACY_PLAN.md` links to it.
 - Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
 - QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
@@ -311,3 +312,41 @@ main portal first, Phase 1 then Phase 2 excluding SMS, then Phase 3 test).
 - Added workspace-root `WORK_BREAKDOWN.md` splitting the remaining work into tracks 0–3 with
   owners, dependencies, and the open decision queue.
 - Verification: `php -l` clean; `php tests/unit.php` all checks pass. No migration run.
+
+## Phase 4 slice 1 — 1A + 1B + survey link + edit-certificate fix (2026-12-23)
+
+Implemented on `main` branch `kilo-work`; **not deployed yet**. No schema change in this slice.
+
+### 1A — Consent on step 1 + versioned privacy notice
+- `index.html`: privacy consent checkbox moved from step 3 to the end of step 1; step 3 now shows a bilingual reminder with a link to `privacy.php`; JS `validateStep(1)` checks consent, `stepForField("consent")` returns 1.
+- `config/settings.php`: new settings `privacy_notice_version` (default `"1.0"`, max 20 chars) and `privacy_notice_effective` (optional valid `YYYY-MM-DD`).
+- `config/requests.php`: `request_create()` reads `privacy_notice_version` from settings instead of hard-coding `"1.0"`.
+- `privacy.php`: shows configured version + effective date; retention text clarified (process/release + records-retention schedule); reads settings when DB is available, falls back to 1.0.
+- `staff/settings.php`: admin fields for notice version + effective date.
+- `api/submit-request.php`: returns `privacy_notice_version` in the success JSON.
+
+### 1B — Processing-time targets (Citizen's Charter)
+- New `config/processing.php`: per-document working days, working-day calendar (`office_workdays`, default Mon–Fri), holiday closures (`office_holidays`, one `YYYY-MM-DD` per line), `processing_target_date()`, `processing_target_info()`, `processing_is_overdue()`, bilingual labels. Zero days = same day.
+- `config/settings.php` + `staff/settings.php`: settings `processing_days_<type>` (0–30), `office_workdays[]` checkboxes, `office_holidays` textarea; defaults 1 day except business 2 days.
+- `api/submit-request.php`: success JSON includes `processing_days`, `processing_target_date`, `processing_target_display`, `processing_target_en`, `processing_target_fil`, `survey_url`.
+- `index.html`: success screen shows target release line (bilingual).
+- `track.php`: shows target release line and flags overdue pending requests.
+- `staff/claim-stub.php`: adds "Target release / Target na paglabas" row.
+- `staff/dashboard.php`: each request card shows target release; overdue pending requests highlighted `.req-target.overdue`; loads settings via `get_settings()`.
+
+### Survey link button
+- Setting `survey_url` (optional, must be valid `https://`, max 300 chars, no user/pass).
+- Button "Help us improve: short survey" appears on the submit success screen (JS) and on the Track Request result (`track.php`), opens in a new tab with `rel="noopener"`, hidden when setting is blank. No resident data sent.
+- Added `docs/SURVEY_PLAN.md`: tool comparison (Google Forms recommended), link placement, 14-question anonymous survey covering ease/usability, benefit/significance, privacy understanding, analysis plan, privacy/ethics notes.
+- Optional next: QR on `flyer.php` and `staff/claim-stub.php`.
+
+### Edit-certificate bug fix (`staff/edit-certificate.php`)
+- Root cause 1: after Preview/validation error the form re-rendered DB `$r` values, losing edits; `reason` input had no `value` attribute so Preview cleared it.
+- Fix: preserve posted `$first/$middle/$last/$sex/$birthdate/$address/$purpose/$details/$reason` on POST; reason input now has `value="<?= $reasonVal ?>"` and `required`; sex options use posted value.
+- Root cause 2 (save error): `certificate_edits` table not yet created on live DB. Save error now says to run Staff accounts → Database Upgrade instead of generic failure (detects empty `db_table_columns($pdo, "certificate_edits")`). Requires `config/schema.php` include added.
+
+### Verification
+- `php -l` on all PHP files: clean.
+- `php tests/unit.php`: all checks pass, including new tests for privacy settings, survey URL (https required), processing days bounds, workdays/holidays, weekend/holiday skipping, zero-day same-day target, overdue vs approved, bilingual labels.
+- Inline `<script>` blocks in `index.html`: `node --check` OK (2 scripts).
+- Estimated live verification steps after deploy + DB upgrade: submit a request, confirm target date (skip weekend/holiday), check Track page target/overdue line, set a survey URL in settings and confirm both buttons, preview/save a certificate edit.

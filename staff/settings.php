@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/verification.php";
+require_once __DIR__ . "/../config/processing.php";
 
 enforce_session_timeout($pdo);
 
@@ -215,6 +216,63 @@ page_top("Barangay Settings");
       <span class="field-label">Sangguniang Barangay Members</span>
       <textarea name="council_members" rows="8" maxlength="2000"><?= h($settings["council_members"] ?? "") ?></textarea>
       <span class="hint-text">One name per line (up to 20). The certificate adds "HON." before each name, so enter names without that prefix.</span>
+    </label>
+
+    <h2 class="group-title" style="margin-top:22px;">Privacy Notice &amp; Feedback</h2>
+    <div class="grid-2">
+      <label>
+        <span class="field-label">Privacy notice version</span>
+        <input name="privacy_notice_version" maxlength="20" value="<?= h($settings["privacy_notice_version"] ?? "1.0") ?>">
+        <span class="hint-text">Stored with every new request as proof of which notice the resident agreed to. Increase it (for example 1.1) whenever the notice changes.</span>
+      </label>
+      <label>
+        <span class="field-label">Effective date (optional)</span>
+        <input type="date" name="privacy_notice_effective" value="<?= h($settings["privacy_notice_effective"] ?? "") ?>">
+        <span class="hint-text">Shown on the Privacy Notice page.</span>
+      </label>
+    </div>
+    <label style="margin-top:14px;">
+      <span class="field-label">Survey / feedback link (optional)</span>
+      <input type="url" name="survey_url" maxlength="300" placeholder="https://forms.gle/..." value="<?= h($settings["survey_url"] ?? "") ?>">
+      <span class="hint-text">Shown as a button after a request is submitted and on the Track Request result. Use an https link to Google Forms, JotForm, or another form tool. The survey is voluntary and opens outside this site. Leave blank to hide the button.</span>
+    </label>
+
+    <h2 class="group-title" style="margin-top:22px;">Processing Time Targets (Citizen's Charter)</h2>
+    <p class="hint-text" style="margin:0 0 12px;">Shown to residents as the target release date and used to highlight overdue pending requests on the staff dashboard. Counted in working days, skipping the working days and holiday dates below.</p>
+    <div class="grid-2">
+      <?php
+      $procDocLabels = [
+          "indigency" => "Certificate of Indigency",
+          "clearance" => "Barangay Clearance",
+          "residency" => "Certificate of Residency",
+          "business" => "Business Clearance",
+          "good_moral" => "Certificate of Good Moral Character",
+          "jobseeker" => "First-Time Jobseeker Certification",
+          "cedula" => "Cedula Certification",
+      ];
+      foreach ($procDocLabels as $docKey => $docName): ?>
+      <label>
+        <span class="field-label"><?= h($docName) ?> — working days</span>
+        <input type="number" name="processing_days_<?= h($docKey) ?>" min="0" max="30" step="1" value="<?= h((string) processing_days_for($settings, $docKey)) ?>">
+      </label>
+      <?php endforeach; ?>
+    </div>
+    <div style="margin-top:14px;">
+      <span class="field-label">Working days</span>
+      <?php $selectedWd = processing_workdays($settings); ?>
+      <div style="display:flex; flex-wrap:wrap; gap:10px 14px; margin-top:4px;">
+        <?php foreach ([1 => "Mon", 2 => "Tue", 3 => "Wed", 4 => "Thu", 5 => "Fri", 6 => "Sat", 7 => "Sun"] as $wdNum => $wdLabel): ?>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; cursor:pointer;">
+            <input type="checkbox" name="office_workdays[]" value="<?= $wdNum ?>" style="width:auto;" <?= isset($selectedWd[$wdNum]) ? "checked" : "" ?>>
+            <span><?= h($wdLabel) ?></span>
+          </label>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <label style="margin-top:14px;">
+      <span class="field-label">Holiday closures (optional)</span>
+      <textarea name="office_holidays" rows="4" placeholder="2026-12-25&#10;2027-01-01"><?= h($settings["office_holidays"] ?? "") ?></textarea>
+      <span class="hint-text">One date per line in YYYY-MM-DD format. Target dates skip these dates.</span>
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature</h2>

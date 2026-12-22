@@ -1,5 +1,22 @@
 <?php
 // Privacy notice for the Barangay Document Request System (student capstone project).
+date_default_timezone_set("Asia/Manila");
+$noticeVersion = "1.0";
+$noticeEffective = "";
+$barangayName = "Barangay";
+try {
+    require_once __DIR__ . "/config/database.php";
+    require_once __DIR__ . "/config/settings.php";
+    $pnSettings = get_settings($pdo);
+    $noticeVersion = trim((string) ($pnSettings["privacy_notice_version"] ?? "")) ?: "1.0";
+    $noticeEffective = trim((string) ($pnSettings["privacy_notice_effective"] ?? ""));
+    $barangayName = trim((string) ($pnSettings["barangay_name"] ?? "")) ?: "Barangay";
+} catch (Throwable $e) {
+    error_log("Privacy notice settings failed: " . $e->getMessage());
+}
+function pn_h(?string $s): string {
+    return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -31,7 +48,7 @@
 
   <section class="card">
     <h1>Privacy Notice</h1>
-    <p class="version">Version: 1.0 &middot; Data Privacy Act of 2012 (Republic Act No. 10173)</p>
+    <p class="version">Version: <?= pn_h($noticeVersion) ?><?= $noticeEffective !== "" ? " &middot; Effective: " . pn_h($noticeEffective) : "" ?> &middot; Data Privacy Act of 2012 (Republic Act No. 10173)</p>
 
     <h2>1. Who we are</h2>
     <p>This portal is a student capstone project for a barangay document request system. It is not an official government website.</p>
@@ -64,7 +81,7 @@
     <p>Your data is stored in the project's database on the hosting server used for this capstone demo. Access is restricted to authorized personnel with individual accounts.</p>
 
     <h2>6. How long we keep your data</h2>
-    <p>We retain your request records until the capstone defense, after which they are deleted.</p>
+    <p>We retain your request records until the capstone defense, after which they are deleted. The barangay keeps request records only as long as needed to process and release the document and to meet its records-retention schedule.</p>
 
     <h2>7. Your rights under the Data Privacy Act</h2>
     <p>You have the right to:</p>

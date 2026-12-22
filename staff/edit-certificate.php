@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . "/auth.php";
+require_once __DIR__ . "/../config/schema.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/verification.php";
 require_once __DIR__ . "/../config/certificate_render.php";
@@ -51,10 +52,13 @@ $staffDir = __DIR__;
 $error = "";
 $preview = "";
 $showPreview = false;
+$posted = false;
+$reason = "";
 
 // Handle POST actions: preview or save.
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     check_token();
+    $posted = true;
     $action = (string) ($_POST["action"] ?? "");
 
     $first     = trim((string) ($_POST["first_name"] ?? ""));
@@ -178,7 +182,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } catch (Throwable $e) {
             $pdo->rollBack();
             error_log("Certificate edit failed: " . $e->getMessage());
-            $error = "Could not save the edit. Please try again.";
+            if (db_table_columns($pdo, "certificate_edits") === []) {
+                $error = "The database is missing the certificate_edits table. Ask an admin to open Staff accounts → Database Upgrade, then try again.";
+            } else {
+                $error = "Could not save the edit. Please try again.";
+            }
         }
     }
 }
@@ -200,15 +208,29 @@ if (!$showPreview) {
 $token = h(csrf_token());
 $isApproved = ($r["status"] === "approved");
 
-// Default form values from the request.
-$first     = h($r["first_name"] ?? "");
-$middle    = h($r["middle_name"] ?? "");
-$last      = h($r["last_name"] ?? "");
-$sex       = h($r["sex"] ?? "");
-$birthdate = h($r["birthdate"] ?? "");
-$address   = h($r["address"] ?? "");
-$purpose   = h($r["purpose"] ?? "");
-$details   = h($r["details"] ?? "");
+// Default form values: keep what was just submitted after a preview or
+// validation error so the resident/staff edits are not lost.
+if ($posted) {
+    $first     = h($first);
+    $middle    = h($middle);
+    $last      = h($last);
+    $sex       = h($sex);
+    $birthdate = h($birthdate);
+    $address   = h($address);
+    $purpose   = h($purpose);
+    $details   = h($details);
+    $reasonVal = h($reason);
+} else {
+    $first     = h($r["first_name"] ?? "");
+    $middle    = h($r["middle_name"] ?? "");
+    $last      = h($r["last_name"] ?? "");
+    $sex       = h($r["sex"] ?? "");
+    $birthdate = h($r["birthdate"] ?? "");
+    $address   = h($r["address"] ?? "");
+    $purpose   = h($r["purpose"] ?? "");
+    $details   = h($r["details"] ?? "");
+    $reasonVal = "";
+}
 
 page_top("Edit Certificate — " . h($r["request_number"]));
 ?>
@@ -255,8 +277,8 @@ if (isset($_GET["saved"]) && $_GET["saved"] === "1") {
         <label><span class="field-label">Sex <span style="color:var(--bad);">*</span></span></label>
         <select name="sex" required>
           <option value="" selected disabled>Select</option>
-          <option value="Male" <?= $r["sex"] === "Male" ? "selected" : "" ?>>Male</option>
-          <option value="Female" <?= $r["sex"] === "Female" ? "selected" : "" ?>>Female</option>
+          <option value="Male" <?= $sex === "Male" ? "selected" : "" ?>>Male</option>
+          <option value="Female" <?= $sex === "Female" ? "selected" : "" ?>>Female</option>
         </select>
       </div>
       <div class="field">
@@ -279,7 +301,7 @@ if (isset($_GET["saved"]) && $_GET["saved"] === "1") {
     <?php if ($isApproved): ?>
     <div class="field reason-field">
       <label><span class="field-label">Reason for edit <span style="color:var(--bad);">*</span></span></label>
-      <input name="reason" placeholder="Why is this certificate being corrected?" maxlength="255">
+      <input name="reason" value="<?= $reasonVal ?>" placeholder="Why is this certificate being corrected?" maxlength="255" required>
       <span class="hint">Required when editing an already approved certificate.</span>
     </div>
     <?php endif; ?>

@@ -7,6 +7,7 @@ require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/verification.php";
 require __DIR__ . "/../config/requests.php";
+require __DIR__ . "/../config/processing.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -97,6 +98,26 @@ $tooManyMembers = implode("\n", array_map(fn($i) => "Member $i", range(1, 21)));
 [$cleanTooMany, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["council_members" => $tooManyMembers]));
 check("settings reject more than 20 council members", $settingsErrors !== []);
 
+// Privacy notice metadata, survey link, processing-time configuration.
+check("privacy notice version defaults to 1.0", $cleanSettings["privacy_notice_version"] === "1.0");
+check("survey link is optional and empty by default", $cleanSettings["survey_url"] === "");
+$settingsSurveyOk = settings_validate_input(array_merge($settingsInput, ["survey_url" => "https://forms.gle/abc123?x=1"]));
+check("settings accept https survey link with query", $settingsSurveyOk[1] === [] && $settingsSurveyOk[0]["survey_url"] === "https://forms.gle/abc123?x=1");
+$settingsSurveyHttp = settings_validate_input(array_merge($settingsInput, ["survey_url" => "http://forms.gle/abc123"]));
+check("settings require https survey link", $settingsSurveyHttp[1] !== []);
+$settingsNoticeBad = settings_validate_input(array_merge($settingsInput, ["privacy_notice_effective" => "2026-13-40"]));
+check("settings validate privacy effective date", $settingsNoticeBad[1] !== []);
+$settingsProcBad = settings_validate_input(array_merge($settingsInput, ["processing_days_clearance" => "99"]));
+check("settings reject processing days over 30", $settingsProcBad[1] !== []);
+$settingsProcOk = settings_validate_input(array_merge($settingsInput, [
+    "processing_days_clearance" => "0",
+    "office_workdays" => ["1", "2", "3", "4", "5"],
+    "office_holidays" => "2026-12-25\n2026-12-30",
+]));
+check("settings accept processing days, workdays, holidays", $settingsProcOk[1] === [] && $settingsProcOk[0]["processing_days_clearance"] === "0" && $settingsProcOk[0]["office_holidays"] === "2026-12-25\n2026-12-30");
+$settingsHolidayBad = settings_validate_input(array_merge($settingsInput, ["office_holidays" => "Dec 25"]));
+check("settings reject invalid holiday date", $settingsHolidayBad[1] !== []);
+
 // Document verification helpers (pure, no database needed).
 $codeA = verification_nonce_code();
 $codeB = verification_nonce_code();
@@ -180,6 +201,19 @@ check("request validation rejects purpose not allowed for document", isset($reqE
 check("request validation rejects invalid sex", isset($reqErrors["sex"]));
 [$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["first" => str_repeat("a", 101)]), true);
 check("request validation rejects overlong fields", isset($reqErrors["form"]));
+
+// Citizen's Charter processing-time targets.
+$procDefaults = barangay_settings_defaults();
+check("processing days default per document", processing_days_for($procDefaults, "business") === 2 && processing_days_for($procDefaults, "indigency") === 1);
+check("target date skips weekend (Friday + 1 = Monday)", processing_target_date($procDefaults, "2026-12-18 09:00:00", "clearance") === "2026-12-21");
+check("target date counts working days (Thursday + 2 = Monday)", processing_target_date($procDefaults, "2026-12-17 09:00:00", "business") === "2026-12-21");
+$procHoliday = array_merge($procDefaults, ["office_holidays" => "2026-12-25"]);
+check("target date skips holiday closures", processing_target_date($procHoliday, "2026-12-24 09:00:00", "clearance") === "2026-12-28");
+$procZero = array_merge($procDefaults, ["processing_days_clearance" => "0"]);
+check("zero processing days targets same day", processing_target_date($procZero, "2026-12-24 09:00:00", "clearance") === "2026-12-24");
+check("overdue pending request detected", processing_is_overdue($procDefaults, "2020-01-02 09:00:00", "clearance", "pending"));
+check("approved request is never overdue", !processing_is_overdue($procDefaults, "2020-01-02 09:00:00", "clearance", "approved"));
+check("processing label singular/plural", processing_days_label(1)[0] === "within 1 working day" && processing_days_label(2)[1] === "sa loob ng 2 araw ng trabaho");
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");
