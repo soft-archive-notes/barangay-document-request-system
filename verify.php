@@ -177,13 +177,18 @@ if ($result) {
     dl { grid-template-columns: 1fr; gap: 2px; }
     dt { margin-top: 10px; }
   }
+  .capstone-notice{margin:0 0 14px;padding:12px 14px;border-radius:var(--radius);background:#fff6e0;color:#8a5300;border:1px solid #f2d18b;font-size:14px;font-weight:600;text-align:center}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">Official Certificate Verification</div>
+    <div class="brand">Certificate Verification (Capstone Demo)</div>
     <div class="barangay"><?= vh($barangayName) ?></div>
+  </div>
+
+  <div class="capstone-notice">
+    <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
   </div>
 
   <?php if ($tooMany): ?>
@@ -250,7 +255,7 @@ if ($result) {
   </section>
   <?php endif; ?>
 
-  <div class="foot">This page checks the barangay's official digital record. Keep the certificate and its QR code intact.</div>
+  <div class="foot">This page checks the barangay digital record. Keep the certificate and its QR code intact.</div>
 </div>
 </body>
 </html>

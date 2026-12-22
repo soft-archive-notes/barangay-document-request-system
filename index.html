@@ -93,14 +93,26 @@
     .ref-code { display: inline-block; margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 15px; background: rgba(255, 255, 255, 0.75); padding: 4px 10px; border-radius: 8px; }
     .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
     .creators-card p:last-child { margin-bottom: 0; }
-  .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}.qr-caption{font-size:12.5px;font-weight:600}</style>
+  .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}  .qr-caption{font-size:12.5px;font-weight:600}
+  .capstone-notice{margin:0 0 16px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--limited-bg);color:var(--limited-fg);border:1px solid #f2d18b;font-size:14px;font-weight:600;text-align:center}
+  .privacy-banner{margin:0 0 16px;padding:11px 14px;border-radius:var(--radius-sm);background:#e7f6ec;color:#156936;border:1px solid #b7e0c4;font-size:14px;font-weight:600;text-align:center}
+  .privacy-banner a{color:#13294b;text-decoration:underline;font-weight:700}</style>
 <script src="assets/vendor/qrcode.min.js"></script></head>
 <body>
   <div class="container">
     <header class="topbar">
-      <span class="brand-tag">Republic of the Philippines &bull; Barangay Service</span>
+      <span class="brand-tag">Barangay Service</span>
       <a class="staff-link" href="staff/login.php">Staff Portal</a>
     </header>
+
+    <div class="capstone-notice">
+      <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
+    </div>
+
+    <div class="privacy-banner">
+      <span>Privacy Notice: </span>
+      <a href="privacy.php" target="_blank" rel="noopener">Read how we handle your data under the Data Privacy Act of 2012 (RA 10173)</a>
+    </div>
 
     <section class="card hero">
       <span class="card-label">Welcome</span>
@@ -212,6 +224,13 @@
         <div class="field">
           <label for="details" id="details-label">Additional Details (Optional)</label>
           <textarea id="details" name="details" maxlength="255" placeholder="Hospital, school, or brief context if needed..."></textarea>
+        </div>
+
+        <div class="field">
+          <label style="display:flex; align-items:flex-start; gap:8px; font-weight:600;">
+            <input type="checkbox" id="consent" name="consent" value="1" required>
+            <span>I have read the <a href="privacy.php" target="_blank" rel="noopener">Privacy Notice</a> and consent to the processing of my personal data.</span>
+          </label>
         </div>
 
         <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">Submit Request</button>
@@ -371,6 +390,11 @@
         if (!docType || !first || !last || !sex || !birthdate || !address || !purpose) {
           feedbackEl.className = "alert alert-error";
           feedbackEl.textContent = "Please fill out the document type, your first name, last name, sex, birthdate, address, and purpose.";
+          return;
+        }
+        if (!fd.get("consent")) {
+          feedbackEl.className = "alert alert-error";
+          feedbackEl.textContent = "You must consent to the Privacy Notice before submitting your request.";
           return;
         }
         if (age === null || age < 0 || age > 120) {

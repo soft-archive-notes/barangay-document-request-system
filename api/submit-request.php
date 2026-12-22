@@ -38,6 +38,7 @@ $address = trim($_POST["address"] ?? "");
 $docType = trim($_POST["document_type"] ?? "");
 $purpose = trim($_POST["purpose"] ?? "");
 $details = trim($_POST["details"] ?? "");
+$consent = isset($_POST["consent"]);
 
 // Allowed document types and the purposes allowed for each
 // (keep this list the same as the one in index.html)
@@ -88,6 +89,11 @@ if (
     echo json_encode(["error" => "Please provide valid information."]);
     exit;
 }
+if (!$consent) {
+    http_response_code(422);
+    echo json_encode(["error" => "You must consent to the Privacy Notice before submitting."]);
+    exit;
+}
 
 // "Other" is only useful when the resident explains the purpose.
 if ($purpose === "Other" && $details === "") {
@@ -116,8 +122,9 @@ try {
     // Save the application
     $sql = "INSERT INTO requests
         (first_name, middle_name, last_name, sex, birthdate,
-         address, document_type, purpose, details)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+         address, document_type, purpose, details,
+         consent_given_at, privacy_notice_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)";
 
     $stmt = $pdo->prepare($sql);
 
@@ -130,7 +137,8 @@ try {
         $address,
         $docType,
         $purpose,
-        $details
+        $details,
+        "1.0",
     ]);
 
     // Generate database-based reference number

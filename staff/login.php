@@ -70,7 +70,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 page_top("Staff Login");
+echo '<style>
+  .capstone-notice{margin:0 0 14px;padding:12px 14px;border-radius:8px;background:#fff6e0;color:#8a5300;border:1px solid #f2d18b;font-size:14px;font-weight:600;text-align:center}
+</style>';
 echo '<h2 class="group-title">Sign In</h2>';
+echo '<div class="capstone-notice">
+  <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
+</div>';
 if (isset($_GET["revoked"]) && $_GET["revoked"] === "1" && $error === "") {
     $error = "Your session is no longer valid because the account changed. Please log in again.";
 } elseif (isset($_GET["timeout"]) && $_GET["timeout"] === "1" && $error === "") {

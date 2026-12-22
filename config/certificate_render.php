@@ -141,7 +141,6 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
     }
     $html[] = '</div>';
     $html[] = '    <div>';
-    $html[] = '      <div>Republic of the Philippines</div>';
     $html[] = '      <h2>TANGGAPAN NG SANGGUNIANG BARANGAY</h2>';
     $html[] = '      <b>' . h($addressLine) . '</b>';
     if ($contactNumbers !== "") {

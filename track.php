@@ -131,6 +131,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
   .remarks { margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 14.5px; overflow-wrap: anywhere; }
   .meta { font-size: 13px; color: var(--muted); margin-top: 10px; }
   .privacy { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  .capstone-notice{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fff6e0;color:#8a5300;border:1px solid #f2d18b;font-size:14px;font-weight:600;text-align:center}
 </style>
 </head>
 <body>
@@ -142,6 +143,10 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
       <a class="nav-link" href="staff/login.php">Staff Portal</a>
     </span>
   </header>
+
+  <div class="capstone-notice">
+    <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
+  </div>
 
   <section class="card">
     <h1>Track a Request</h1>
