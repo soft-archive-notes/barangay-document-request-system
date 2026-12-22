@@ -45,7 +45,7 @@ Rules followed:
 - Did not change existing secrets; old unedited certificates are unaffected.
 ## Plan
 1. Stay on `kilo-work` (already there).
-2. Apply the `certificate_edits` migration (docs/MIGRATION.md) on staging before production use — do NOT run/deploy without telling me first.
+2. Apply the `certificate_edits` migration (docs/MIGRATION.md) on staging before production use — BLOCKED: no local MySQL client/database; `config/database.php` is gitignored and not present locally. Run the `certificate_edits` CREATE TABLE (and any not-yet-applied ALTER TABLE statements) on the live/staging InfinityFree database via phpMyAdmin, then confirm before proceeding. See docs/MIGRATION.md section 2.
 3. Re-run baseline checks after any further change.
 4. Update this file before stopping.
 ## Deployment status (main site)
