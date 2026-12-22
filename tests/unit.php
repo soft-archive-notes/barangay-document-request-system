@@ -6,6 +6,7 @@ require __DIR__ . "/../config/accounts.php";
 require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/verification.php";
+require __DIR__ . "/../config/requests.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -147,6 +148,38 @@ check("csv neutralizes equals formulas", csv_safe_cell("=1+1") === "'=1+1");
 check("csv neutralizes plus/minus/at formulas", csv_safe_cell("+cmd") === "'+cmd" && csv_safe_cell("-2+3") === "'-2+3" && csv_safe_cell("@SUM(A1)") === "'@SUM(A1)");
 check("csv neutralizes formulas after whitespace", csv_safe_cell("  =cmd") === "'  =cmd");
 check("csv keeps empty cells empty", csv_safe_cell("") === "");
+
+// Shared request validation (public form + staff assisted encoding).
+$validRequest = [
+    "document_type" => "clearance",
+    "purpose" => "Employment",
+    "first" => "Juan",
+    "middle" => "N/A",
+    "last" => "Dela Cruz",
+    "sex" => "Male",
+    "birthdate" => "1990-01-02",
+    "address" => "Purok 1, Barangay Estefania",
+    "details" => "",
+    "consent" => "1",
+];
+[$reqData, $reqErrors] = request_validate($validRequest, true);
+check("request validation accepts a valid request", $reqErrors === []);
+check("request validation normalizes N/A middle name", $reqData["middle"] === "");
+check("request validation computes age", $reqData["age"] !== null && $reqData["age"] >= 18);
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["consent" => ""]), true);
+check("request validation requires consent", isset($reqErrors["consent"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["birthdate" => date("Y-m-d", strtotime("-10 years"))]), true);
+check("request validation rejects underage requests", isset($reqErrors["birthdate"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["document_type" => "business", "purpose" => "Business permit", "details" => ""]), true);
+check("request validation requires business details", isset($reqErrors["details"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["purpose" => "Other", "details" => ""]), true);
+check("request validation requires Other details", isset($reqErrors["details"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["purpose" => "Not allowed"]), true);
+check("request validation rejects purpose not allowed for document", isset($reqErrors["purpose"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["sex" => "X"]), true);
+check("request validation rejects invalid sex", isset($reqErrors["sex"]));
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["first" => str_repeat("a", 101)]), true);
+check("request validation rejects overlong fields", isset($reqErrors["form"]));
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");

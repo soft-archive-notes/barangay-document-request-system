@@ -4,6 +4,7 @@ Project: Barangay Document Request System
 - Work log is `~/LOG.md` (outside the repo); no `.log` files exist in this repo.
 - Only shell file is `tests/run.sh`. No `password_rotation.sh` or any `*rotation*` file exists in the repo.
 ## Current task
+- Low digital literacy accessibility (Phase 1 + Phase 2, no SMS) — IMPLEMENTED on main `kilo-work`; not deployed yet; capstone port + Phase 3 usability test pending.
 - Check website error + review recent updates — DONE (fixes committed + pushed to `kilo-work` as `94db30a`; not deployed).
 - QR verification / certificate polish (logos, QR size + URL, endpoint tests, placeholder officials) — PLANNED below, awaiting go-ahead.
 - Compare barangay clearance with the main features and list what's missing — DONE.
@@ -227,3 +228,57 @@ request/tracking/verification workflow.
 - Language: Filipino only, or Filipino + Hiligaynon (Bacolod/Brgy. Estefania)?
 - Apply Phase 1 to main portal only, or also adapt the clearance-only capstone?
 - Start with Phase 1 step-by-step form + bilingual copy?
+
+## Implemented — Low Digital Literacy Phase 1 + Phase 2 (2026-12-22)
+
+Approved plan: `docs/LOW_DIGITAL_LITERACY_PLAN.md` (English + Filipino,
+main portal first, Phase 1 then Phase 2 excluding SMS, then Phase 3 test).
+
+### Main portal (`kilo-work`) changes
+- `assets/portal.css` + `assets/portal.js` (new): shared language
+  (`Bilingual | English | Filipino`) and text-size (`A- / A+`) controls,
+  saved in localStorage (`bdrs_lang`, `bdrs_textsize`); bilingual label
+  helpers; focus-visible outlines; 320px adjustments.
+- `index.html`: 3-step form (Document → Your details → Review & submit) with
+  progress indicator, Back/Next, per-step validation; document type and sex as
+  large choice cards; plain-language document descriptions; "Not sure which
+  document?" helper; bilingual labels/hints/messages; inline field errors +
+  summary + focus first invalid field; live age check; opt-in "Reuse my
+  previous details on this device" (localStorage `bdrs_saved_details`, clear
+  button, shared-device warning); success screen with big reference number,
+  Copy button, QR, prefilled Track link, next steps, and printable paper claim
+  stub (`Print / Save claim stub`); privacy-safe help card (links existing
+  office status, no contact number, paper fallback).
+- `track.php`: bilingual UI, text-size toggle, reference format example and
+  input normalization (uppercase, strip spaces), "Where do I find my reference
+  number?" help, opt-in "Remember on this device" (localStorage
+  `bdrs_saved_track`) with "Forget saved data", shared-device warning, copy
+  reference button, help card with paper claim stub note.
+- `config/requests.php` (new): shared request rules + validation + creation
+  (used by public API and staff walk-in form); `api/submit-request.php` now
+  uses it (same response shape + optional `errors` map).
+- `staff/new-request.php` (new): staff walk-in/assisted encoding form with
+  consent confirmation; creates request and opens printable claim stub.
+- `staff/claim-stub.php` (new): printable claim stub with QR, reference, name,
+  document, status, date, office status, bilingual instructions; used for
+  walk-ins and reprints.
+- `staff/dashboard.php`: added "+ New walk-in request" and "Print flyer"
+  links, and "Print claim stub" link on every request card.
+- `flyer.php` (new): printable one-page bilingual "Paano Mag-request / How to
+  Request" flyer with portal QR code for barangay hall / purok boards.
+- `tests/unit.php`: added 10 checks for shared request validation (valid
+  request, middle-name normalization, age, consent, business/Other details,
+  purpose/sex/length rules).
+- `docs/USABILITY_TEST.md` (new): Phase 3 test plan, observation checklist,
+  short Filipino/English feedback form, top-3 fix template.
+
+### Verification
+- `php -l` on all PHP files: no syntax errors.
+- `php tests/unit.php`: all checks pass.
+- Inline JS syntax checked with `node --check`: pass.
+- QR codes on the success screen, printable claim stub, and staff claim stub
+  now encode the absolute Track URL with `?ref=` prefilled (last name still
+  required), so scanning opens Track Request directly.
+- No database migration needed or run.
+- Not deployed yet; not yet ported to `capstone-clearance` (plan says port after
+  the main portal is tested).

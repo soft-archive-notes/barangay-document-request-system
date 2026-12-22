@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — low digital literacy accessibility (Phase 1 + Phase 2)
+
+### Added
+- `assets/portal.css` + `assets/portal.js`: shared bilingual label helpers, `Bilingual | English | Filipino` language switcher, and `A- / A+` text-size toggle saved in localStorage; focus-visible outlines and 320px-friendly layout.
+- `index.html`: bilingual plain-language labels/hints, document and sex choice cards, "Which document do I need?" helper, 3-step form (Document → Details → Review & submit) with per-step validation, inline + summary errors, live age check, opt-in "Reuse my previous details on this device" with Clear button and shared-device warning, and a success screen with reference number, Copy, Track link, QR to the prefilled Track page, next steps, and printable paper claim stub.
+- `track.php`: bilingual UI and text-size toggle, reference format example and input cleanup, "Where do I find my reference number?" help, opt-in "Remember on this device" with Forget button and shared-device warning, copy button, and help card with paper claim stub note.
+- `config/requests.php`: shared document/purpose/age rules, validation, and request creation used by both the public API and staff walk-in form.
+- `staff/new-request.php`: staff-assisted walk-in encoding form with consent confirmation; opens the printable claim stub after saving.
+- `staff/claim-stub.php`: printable bilingual claim stub with reference, QR to the prefilled Track page, resident/document/status/office details, and instructions; reprintable from the dashboard.
+- `flyer.php`: printable one-page bilingual "Paano Mag-request / How to Request" flyer with portal QR code.
+- `docs/USABILITY_TEST.md`: Phase 3 usability test plan, observation checklist, and short Filipino/English feedback form.
+- `staff/dashboard.php`: "+ New walk-in request", "Print flyer", and per-request "Print claim stub" links.
+
+### Changed
+- `api/submit-request.php`: now uses `config/requests.php` for validation and creation; same success response plus optional `errors` field on 422.
+- `tests/unit.php`: added 10 checks for shared request validation and normalization.
+
 ## Unreleased — fixes for privacy consent and certificate edit verification
 
 ### Fixed

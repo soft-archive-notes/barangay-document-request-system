@@ -529,6 +529,10 @@ if ($ref === "") {
         echo '<a class="nav-btn" href="' . h($exportUrl) . '" onclick="return confirm(\'Export contains resident personal data. Store it securely and delete when no longer needed. Continue?\')">Export CSV</a>';
         echo '</div>';
     }
+    echo '<div class="filter-pills">';
+    echo '<a class="nav-btn" href="new-request.php">+ New walk-in request</a>';
+    echo '<a class="nav-btn" href="../flyer.php" target="_blank" rel="noopener">Print flyer</a>';
+    echo '</div>';
     echo '</div>';
 
     echo '<div class="filter-pills" style="margin-bottom:14px;">';
@@ -635,6 +639,8 @@ if (!$requests) {
             echo '<a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>';
             echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
         }
+
+        echo '<a class="btn-outline" href="claim-stub.php?id=' . (int) $r["id"] . '">Print claim stub</a>';
 
         echo '</article>';
     }
