@@ -362,8 +362,10 @@ check("release log date shift crosses month/year and leap day", release_log_shif
 // QR sizing / logo cache-bust regressions.
 $certificateSource = (string) file_get_contents(__DIR__ . "/../staff/certificate.php");
 check("certificate QR uses larger low-density canvas", str_contains($certificateSource, "width: 600") && str_contains($certificateSource, "CorrectLevel.L") && str_contains($certificateSource, "width: 1.55in"));
+check("certificate sheet auto-scales to fit one printed page", str_contains($certificateSource, 'class="sheet"') && str_contains($certificateSource, "function fitCertificate") && str_contains($certificateSource, "beforeprint"));
 $editCertSource = (string) file_get_contents(__DIR__ . "/../staff/edit-certificate.php");
 check("edit certificate preview loads QR script and sheet styles", str_contains($editCertSource, "qrcode.min.js?v=3") && str_contains($editCertSource, ".cert-sheet"));
+check("edit certificate preview matches compact print spacing", str_contains($editCertSource, ".cert-sheet section p { margin: 0 0 8px; }") && str_contains($editCertSource, "margin-top: .42in"));
 $logoHtml = certificate_logo("seal.png", "Barangay seal", __DIR__ . "/../staff");
 check("certificate logo URL is cache-busted", str_contains($logoHtml, 'src="seal.png?v=') && str_contains($logoHtml, 'alt="Barangay seal"'));
 $missingLogo = certificate_logo("missing.png", "Barangay <seal>", __DIR__ . "/../staff");

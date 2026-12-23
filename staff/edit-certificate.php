@@ -268,12 +268,13 @@ page_top("Edit Certificate — " . h($r["request_number"]));
   .cert-sheet h1.long { font-size: 21px; }
   .cert-sheet .for { border: 1px solid #000; border-radius: 8px; padding: 4px 10px; text-align: center; font-weight: bold; text-transform: uppercase; }
   .cert-sheet .ref-line { text-align: center; font-size: 11px; margin: -3px 0 8px; letter-spacing: 0.02em; }
+  .cert-sheet section p { margin: 0 0 8px; }
   .cert-sheet .text { text-indent: .5in; text-align: justify; }
   .cert-sheet .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
-  .cert-sheet .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .55in; line-height: 1.3; }
-  .cert-sheet .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
+  .cert-sheet .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .42in; line-height: 1.3; }
+  .cert-sheet .captain { margin: .35in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
   .cert-sheet .captain-sign { display: block; max-height: .6in; max-width: 2.2in; margin: 0 auto 2px; object-fit: contain; }
-  .cert-sheet .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .24in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
+  .cert-sheet .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .16in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
   .cert-sheet .verify-qr { flex: none; width: 1.55in; height: 1.55in; padding: .10in; border: 1px solid #000; background: #fff; }
   .cert-sheet .verify-qr img, .cert-sheet .verify-qr canvas { display: block; width: 100% !important; height: 100% !important; }
   .cert-sheet .verify-text { min-width: 0; font-size: 9.5px; text-align: left; overflow-wrap: anywhere; }

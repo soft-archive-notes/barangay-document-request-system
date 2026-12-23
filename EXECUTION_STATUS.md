@@ -39,11 +39,12 @@ Last updated: 2026-12-23
 ## 2026-12-23 — Phase 4 S6 white-label, backup, daily release log + QR/logo fixes (DONE + DEPLOYED)
 
 - [x] Certificate QR/logo print fixes: 600×600 `CorrectLevel.L` QR with `1.55in` box + `.10in` quiet zone and visible official verify host in `config/certificate_render.php`/`staff/certificate.php`; cache-busted logo URLs (`?v=<mtime>-<hash>`); styled `.cert-sheet` preview + QR init in `staff/edit-certificate.php`.
+- [x] Screenshot follow-up: tighter print spacing + `.sheet` auto-fit (`fitCertificate`, load/beforeprint) so the longer Indigency certificate QR/footer never clips at the bottom of the 8.5×13in sheet; matching preview spacing. Deployed `staff/certificate.php` (13,682 bytes) and `staff/edit-certificate.php` (17,362 bytes), live-verified approved Indigency id 21 HTML/QR/preview; unit tests now 145 checks.
 - [x] Profile & Branding (`staff/profile.php`, admin): public profile JSON export/import (`barangay-portal-profile` v1) excluding secrets/internal keys/staff/resident/logs; validated PNG seal/logo uploads; helpers in `config/profile.php`.
 - [x] Backup & Continuity (`staff/backup.php`, admin): streaming SQL/SQL.gz dump directly to browser (never stored in `htdocs`), action logged, `last_backup_at` reminder after 7 days; helpers in `config/backup.php`.
 - [x] Daily Release Log (`staff/release-log.php`, authenticated staff): printable A4 day log with date navigation, staff/treasurer signature lines, conditional fee/exemption/OR columns; helpers in `config/release_log.php`; links added to admin nav, dashboard, reports/settings/retention/profile/backup.
 - [x] Docs: `docs/WHITE_LABEL.md`, `docs/BACKUP_RESTORE.md`; README/OPERATIONS/TEST_PLAN updated (QR test #95; S6 checks #101–112); unit tests added (143 total).
-- [x] Checks: PHP lint clean, `php tests/unit.php` all pass, `git diff --check` clean.
+- [x] Checks: PHP lint clean, `php tests/unit.php` all pass (145 checks), `git diff --check` clean.
 - [x] Deployed to main `/htdocs` (15 files, sizes verified; no DB migration); live 34/34 checks passed (profile export/import validation, invalid upload rejected, backup gz stream + 8 tables, reminder update, release log rows/fallback, certificate/edit previews, logo cache-bust, unauth redirects, bad CSRF 403); temp session/endpoints removed; audit chain intact (64 hashed + 78 legacy). Live backup artifacts: pre-change file backup + test backup gz under `~/backups/s6-live-20261223/` (mode 600).
 - [ ] Remaining manual visual check: A4 certificate/release-log print and physical phone QR scan (user).
 

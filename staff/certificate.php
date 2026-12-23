@@ -190,12 +190,13 @@ function logo($file, $label) {
   h1.long { font-size: 21px; }
   .for { border: 1px solid #000; border-radius: 8px; padding: 4px 10px; text-align: center; font-weight: bold; text-transform: uppercase; }
   .ref-line { text-align: center; font-size: 11px; margin: -3px 0 8px; letter-spacing: 0.02em; }
+  .body section p { margin: 0 0 8px; }
   .text { text-indent: .5in; text-align: justify; }
   .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
-  .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .55in; line-height: 1.3; }
-  .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
+  .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .42in; line-height: 1.3; }
+  .captain { margin: .35in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
   .captain-sign { display: block; max-height: .6in; max-width: 2.2in; margin: 0 auto 2px; object-fit: contain; }
-  .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .24in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
+  .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .16in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
   /* Large QR + 4-module white quiet zone so a phone camera can scan the
      printed page reliably even with the full signed verification URL. */
   .verify-qr { flex: none; width: 1.55in; height: 1.55in; padding: .10in; border: 1px solid #000; background: #fff; }
@@ -214,7 +215,9 @@ function logo($file, $label) {
 <body>
 <button class="print" onclick="window.print()">Print</button>
 <div class="page">
-  <?= render_certificate_body($r, $settings, __DIR__) ?>
+  <div class="sheet">
+    <?= render_certificate_body($r, $settings, __DIR__) ?>
+  </div>
 </div>
 <?php if ($hasVerification): ?>
 <script src="../assets/vendor/qrcode.min.js?v=3"></script>
@@ -231,5 +234,31 @@ function logo($file, $label) {
 })();
 </script>
 <?php endif; ?>
+<script>
+(function () {
+  var page = document.querySelector(".page");
+  var sheet = document.querySelector(".sheet");
+  if (!page || !sheet) { return; }
+  // Long templates (e.g. Indigency with attestation + QR) can exceed one
+  // 8.5x13in sheet. Scale the content slightly so the QR/footer is never
+  // clipped at the bottom of the printed page.
+  function fitCertificate() {
+    sheet.style.transform = "";
+    var cs = window.getComputedStyle(page);
+    var available = page.clientHeight
+      - (parseFloat(cs.paddingTop) || 0)
+      - (parseFloat(cs.paddingBottom) || 0);
+    var used = sheet.offsetHeight;
+    if (used > available + 0.5 && available > 0) {
+      var scale = Math.max(0.72, (available / used) * 0.992);
+      sheet.style.transformOrigin = "top center";
+      sheet.style.transform = "scale(" + scale.toFixed(4) + ")";
+    }
+  }
+  fitCertificate();
+  window.addEventListener("load", fitCertificate);
+  window.addEventListener("beforeprint", fitCertificate);
+})();
+</script>
 </body>
 </html>
