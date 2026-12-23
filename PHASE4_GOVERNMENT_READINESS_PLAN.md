@@ -212,7 +212,7 @@ minimal and do not merge main privacy/edit/accounts features.
 1. **4A consent + processing targets + audit hash chain** (fast compliance wins; 4A retention/tombstone should land with 4B).
 2. **4B verification minimal disclosure + signed QR + expiry/revocation + tombstone** (migration on main; coordinate with QR polish).
 3. **4C analytics dashboard + source column** (migration on main; quick grant story).
-4. **4D fees/exemptions/OR + daily release log** (implemented as S5 with configurable Barangay Settings policy + additive migration; pending deploy + Database Upgrade).
+4. **4D fees/exemptions/OR + daily release log** (implemented as S5 with configurable Barangay Settings policy + additive migration; deployed + Database Upgrade applied + live-verified 2026-12-24; remaining: configure actual barangay/treasurer fee amounts/exemptions).
 5. **4E white-label profile/export + branding + guide** (config refactor; no data migration or settings-only).
 6. **4F backup download + restore test + printable release log** (if not already covered in 4D).
 7. **4G capstone pilot features** (purpose chips → rejection templates → masked verify → UX metrics). Can start after main patterns for templates/verify are validated; capstone migration required for QR columns only.

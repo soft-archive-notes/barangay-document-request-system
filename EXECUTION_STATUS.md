@@ -1,6 +1,6 @@
 # Execution Status — Barangay Document Request System
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## DONE
 - [x] Low-digital-literacy accessibility release implemented, committed (`a4968f2`), pushed, and deployed to the main site.
@@ -25,7 +25,7 @@ Last updated: 2026-12-23
 - [x] Phase 4 S4 monthly analytics + treasurer CSV on branch `kilo-work-reports` (stacked on Group B, **not pushed/deployed yet**): `config/reports.php` helpers + tests; admin `staff/reports.php` (month picker, KPI cards, source/document/equity sections with <5 suppression, printable A4 report, summary/detail/treasurer CSVs, optional fees/OR block); admin nav link; docs + `docs/TEST_PLAN.md` checks 88–94.
 
 - [x] Phase 4 S6 white-label, backup, daily release log + QR/logo fixes — implemented, committed (`84a0588` + print-fit `fefb862`), pushed, deployed and live-verified; see 2026-12-23 S6 section below.
-- [x] Phase 4 S5 fees/exemptions/OR & release flow — **IMPLEMENTED on `kilo-work`, committed/pushed, NOT YET DEPLOYED** (live DB does not yet have the S5 columns):
+- [x] Phase 4 S5 fees/exemptions/OR & release flow — **IMPLEMENTED (`4454e7a`, docs `ff16a7f`), DEPLOYED to live `/htdocs`, migration applied, and live-verified 2026-12-24**:
   - [x] `config/fees.php` pure helpers: document keys/names, amount normalization/validation, bilingual exemption parser (`CODE | English | Filipino`, max 30, unique), fee schedule lookup, fee assignment validation (exempt forces `0.00` + valid code; optional OR max 40; blank amount falls back to schedule), bilingual display (assessed/waived/free/legacy not recorded), audit summary.
   - [x] `config/settings.php`: fee defaults for all 7 document types (label/amount `0.00`/Free flag) + editable default exemption examples; validation/normalization; profile export/import includes fee keys automatically.
   - [x] `staff/settings.php`: Fees, Exemptions & OR section (per-document label/amount/Free table, exemption reasons textarea, bilingual hints, no-online-payment note).
@@ -34,7 +34,9 @@ Last updated: 2026-12-23
   - [x] Public: `api/portal-info.php` exposes fees + exemptions; `index.html` renders collapsible bilingual Fees & exemptions card, fee lines on document choices, bilingual exemptions list, fee line on printable success stub; no gateway/payment.
   - [x] `staff/claim-stub.php`, `track.php`, `staff/release-log.php` (waived PHP 0.00 — code), `staff/reports.php` (fees summary + detail CSV + formula-safe date-ranged treasurer reconciliation CSV with confirmation warning) wired.
   - [x] `tests/unit.php` now 167 checks; `docs/TEST_PLAN.md` adds S5 checks 113–126; lint/diff checks clean.
-  - [ ] Next: user go-ahead to deploy changed files to live `/htdocs` (back up live DB + changed files first), then run Database Upgrade (`UPGRADE`) and live-verify S5 + edge cases; adjust fee schedule/exemptions in Barangay Settings per barangay/treasurer policy.
+  - [x] Live deploy 2026-12-24: backed up live DB + replaced files to `~/backups/s5-live-20261224/` (outside repo; mode 600), uploaded 12 changed/new files with temp+size-verify+atomic replace retries, all remote sizes match local, no temp leftovers. Database Upgrade (`UPGRADE`) applied 7 changes (0 missing / 0 blocked / 34 applied); live `requests` schema/index verified.
+  - [x] Live verification 2026-12-24: public fees/exemptions JSON + homepage card; settings invalid fee rejected and custom fee/exemption saved then restored; two temporary requests verified fee/OR approval, release time/user, duplicate-OR warning, waived flow with code/no OR, dashboard/Track/claim stub/release log, reports fee summary, detail/treasurer CSVs incl. formula-safe name and 400 invalid range; test requests deleted (20 requests), temp endpoints/session removed, audit chain intact (95 hashed + 78 legacy, head 198).
+  - [ ] Remaining configuration: set actual barangay/treasurer fee labels/amounts and exemption reasons in Barangay Settings (defaults are editable PHP 0.00 examples, not legal advice); old approved rows show fee "not recorded" until edited.
 
 ## DEPLOYED — LIVE DB MIGRATION PENDING (2026-12-23)
 - [x] Slice 1 (`5205d77`) deployed and verified live: `api/portal-info.php` JSON, privacy version 1.0, dynamic step-1 processing-times card, survey mentions; survey URL blank until configured in Barangay Settings.
@@ -60,8 +62,16 @@ Last updated: 2026-12-23
 - [x] Deployed to main `/htdocs` (15 files, sizes verified; no DB migration); live 34/34 checks passed (profile export/import validation, invalid upload rejected, backup gz stream + 8 tables, reminder update, release log rows/fallback, certificate/edit previews, logo cache-bust, unauth redirects, bad CSRF 403); temp session/endpoints removed; audit chain intact (64 hashed + 78 legacy). Live backup artifacts: pre-change file backup + test backup gz under `~/backups/s6-live-20261223/` (mode 600).
 - [ ] Remaining manual visual check: A4 certificate/release-log print and physical phone QR scan (user).
 
+## 2026-12-24 — Phase 4 S5 fees/exemptions/OR & release flow (DONE + DEPLOYED)
+
+- [x] Deployed 12 S5 files to main `/htdocs` with target FTP temp+size-verify+replace retries; all remote sizes verified; no `.s5new`/`.s5old` leftovers. Backups: `~/backups/s5-live-20261224/files/` + `~/backups/s5-live-20261224/db/s5-predeploy.sql.gz` (48,107 bytes decompressed, 8 tables, pre-S5 schema; mode 600).
+- [x] Database Upgrade applied live: typed `UPGRADE`; 0 missing / 0 blocked / 34 already applied; verified S5 columns + `idx_requests_or_number` present.
+- [x] Live checks passed: portal-info fees/exemptions + homepage card; settings validation rejects bad fee, custom label/amount `123.45` + `TESTEX` exemption saved/public then restored; temporary requests verified approval fee+OR, release time/user, duplicate-OR warning, waived `RA11261` flow (PHP 0.00, no OR), claim stub/Track/dashboard/release log, reports fee summary, detail + treasurer CSV (formula-safe `'=S5LIVE2`, stable columns, reversed range 400). Temp test requests deleted (20 remain), admin session logged out, temp endpoints deleted; audit chain intact (95 hashed + 78 legacy, head 198; logs 173).
+- [x] Docs updated (`HANDOFF.md`, `EXECUTION_STATUS.md`, `WORK_BREAKDOWN.md`, `PHASE4_GOVERNMENT_READINESS_PLAN.md`, `~/LOG.md`); committed/pushed to `kilo-work` and synced proot clone preserving local-only files.
+- [ ] Remaining: configure actual barangay/treasurer fee amounts + exemptions in Barangay Settings; optional visual A4 print / physical phone QR check.
+
 ## Remaining work (see `WORK_BREAKDOWN.md`)
-1. S5 fees/exemptions/OR: implemented, committed; deploy changed files + run Database Upgrade (`UPGRADE`) + live-verify; set actual fee amounts/exemptions in Barangay Settings (defaults are editable PHP 0.00 examples, not legal advice).
+1. S5 fees/exemptions/OR: DONE + deployed/live-verified 2026-12-24; remaining: configure actual barangay/treasurer fee amounts/exemptions in Barangay Settings (defaults are editable PHP 0.00 examples, not legal advice).
 2. Analytics dashboard (`staff/reports.php`) using `source` — implemented in S4; verify/monitor live.
 3. Polish: white-label profile, backup page, treasurer CSV — DONE (S4 + S6 deployed); restore drill to be run periodically per `docs/BACKUP_RESTORE.md`.
 4. Capstone port (Track 2): accessibility → purpose chips → rejection templates → masked verify → anonymous UX metrics.
@@ -79,7 +89,7 @@ Open decisions needed: retention periods; QR expiry days; fee schedule/exemption
   `verification_revoked_at`, `verification_revoked_reason`, plus unique index
   `uq_requests_verification`; S5 adds `fee_amount`, `fee_exempt`,
   `exemption_code`, `or_number`, `released_at`, `released_by`, plus index
-  `idx_requests_or_number` (S5 live migration pending)
+  `idx_requests_or_number` (S5 live migration applied 2026-12-24)
 - `logs`: `prev_hash`, `entry_hash`
 - tables: `barangay_settings`, `certificate_edits`, `verification_tombstones`,
   `office_status`, `logs`, `rate_limits`
