@@ -163,6 +163,8 @@ page_top("Barangay Settings");
 <div style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap;">
   <a class="nav-btn" href="admin.php">&larr; Back to admin</a>
   <a class="nav-btn" href="dashboard.php">Requests</a>
+  <a class="nav-btn" href="profile.php">Profile &amp; Branding</a>
+  <a class="nav-btn" href="backup.php">Backup &amp; Continuity</a>
 </div>
 
 <section class="group-card">
@@ -334,7 +336,7 @@ page_top("Barangay Settings");
       </label>
     </div>
 
-    <p class="hint-text" style="margin-top:12px;">The certificate images <code>staff/seal.png</code> and <code>staff/bagong.png</code> are files on the server. Replace them through File Manager or the deploy process; they are not edited here.</p>
+    <p class="hint-text" style="margin-top:12px;">The certificate images <code>staff/seal.png</code> and <code>staff/bagong.png</code> are files on the server. Upload replacements from <a href="profile.php">Profile &amp; Branding</a> (also used to export/import the barangay profile).</p>
 
     <div class="actions-row">
       <button type="submit">Save settings</button>

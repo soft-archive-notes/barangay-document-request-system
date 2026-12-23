@@ -236,6 +236,9 @@ page_top("Admin");
   <a class="nav-btn" href="reports.php">Monthly Report</a>
   <a class="nav-btn" href="retention.php">Data Retention</a>
   <a class="nav-btn" href="settings.php">Barangay Settings</a>
+  <a class="nav-btn" href="profile.php">Profile &amp; Branding</a>
+  <a class="nav-btn" href="backup.php">Backup &amp; Continuity</a>
+  <a class="nav-btn" href="release-log.php">Daily Release Log</a>
   <a class="nav-btn" href="db-upgrade.php">Database Upgrade</a>
 </div>
 

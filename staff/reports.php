@@ -407,6 +407,7 @@ page_top("Monthly Report");
 <div class="report-toolbar no-print">
   <div class="report-links">
     <a class="nav-btn" href="admin.php">&larr; Back to admin</a>
+    <a class="nav-btn" href="release-log.php">Daily Release Log</a>
     <?php $prevBounds = report_month_bounds($prevMonth); ?>
     <a class="nav-btn" href="<?= h(reports_url($prevMonth)) ?>">&larr; <?= h($prevBounds["label"] ?? $prevMonth) ?></a>
     <?php if (!$isCurrentMonth): ?>

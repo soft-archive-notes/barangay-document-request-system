@@ -10,7 +10,16 @@ require_once __DIR__ . "/verification.php";
 function certificate_logo(string $file, string $label, string $staffDir): string {
     $path = $staffDir . "/" . $file;
     if (file_exists($path) && @filesize($path) > 0) {
-        return '<img class="logo" src="' . h($file) . '" alt="' . h($label) . '">';
+        // Cache-bust after an admin upload/replacement. Hosts cache images for
+        // weeks; without this, a browser that saw an older broken/0-byte file
+        // keeps showing a broken image even after the file is fixed.
+        $version = @filemtime($path) ?: 0;
+        $hash = @md5_file($path);
+        if ($hash) {
+            $version = $version . "-" . substr($hash, 0, 8);
+        }
+        $src = $file . "?v=" . rawurlencode((string) $version);
+        return '<img class="logo" src="' . h($src) . '" alt="' . h($label) . '">';
     }
     return '<div class="logo empty">' . h($label) . '</div>';
 }
@@ -28,6 +37,7 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
     $hasVerification = (bool) preg_match('/^[a-f0-9]{64}$/', $verificationCode)
         && (bool) preg_match('/^[a-f0-9]{64}$/', $documentHash);
     $verifyUrl = $hasVerification ? verification_signed_public_url(verification_base_url($settings), $verificationCode, $settings) : "";
+    $verifyHost = $hasVerification ? (string) (parse_url($verifyUrl, PHP_URL_HOST) ?? "") : "";
     $fingerprintShort = $hasVerification ? verification_fingerprint_short($documentHash) : "";
 
     $members   = setting_lines((string) ($settings["council_members"] ?? ""));
@@ -207,7 +217,11 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
         $html[] = '        <div class="verify-qr" id="verify-qr" data-url="' . h($verifyUrl) . '" aria-label="QR code to verify this certificate"></div>';
         $html[] = '        <div class="verify-text">';
         $html[] = '          <strong>DIGITALLY VERIFIED E-COPY</strong><br>';
-        $html[] = '          Scan the QR code to verify this certificate against the official barangay record. The short fingerprint below must match the verification page.<br>';
+        $html[] = '          Scan the QR code with your phone camera to open the official verification website:<br>';
+        if ($verifyHost !== "") {
+            $html[] = '          <span class="verify-site">' . h($verifyHost) . '</span><br>';
+        }
+        $html[] = '          The short fingerprint below must match the verification page.<br>';
         $html[] = '          Fingerprint: <span class="verify-fp">' . h($fingerprintShort) . '</span>';
         $html[] = '          <span class="verify-url">' . h($verifyUrl) . '</span>';
         $html[] = '        </div>';

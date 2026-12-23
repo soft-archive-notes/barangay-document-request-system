@@ -36,10 +36,21 @@ Last updated: 2026-12-23
 - [x] Live Phase 2 flows verified (2026-12-23): walk-in request create/approve, signed QR Valid / Expired / Revoked / Replaced, QR revoke + retry, certificate edit preview + save, dashboard/reports/logs CSV exports; temp test data cleaned up. Still to check visually: A4 print output (reports/certificate) and a physical phone-camera scan.
 - [x] Slice 1 live interactions checked during Phase 2: Track target release line, survey URL set + button rendered (then reverted blank), certificate edit preview + save. See the 2026-12-23 Phase 2 certificate-fixes section below.
 
+## 2026-12-23 — Phase 4 S6 white-label, backup, daily release log + QR/logo fixes (DONE + DEPLOYED)
+
+- [x] Certificate QR/logo print fixes: 600×600 `CorrectLevel.L` QR with `1.55in` box + `.10in` quiet zone and visible official verify host in `config/certificate_render.php`/`staff/certificate.php`; cache-busted logo URLs (`?v=<mtime>-<hash>`); styled `.cert-sheet` preview + QR init in `staff/edit-certificate.php`.
+- [x] Profile & Branding (`staff/profile.php`, admin): public profile JSON export/import (`barangay-portal-profile` v1) excluding secrets/internal keys/staff/resident/logs; validated PNG seal/logo uploads; helpers in `config/profile.php`.
+- [x] Backup & Continuity (`staff/backup.php`, admin): streaming SQL/SQL.gz dump directly to browser (never stored in `htdocs`), action logged, `last_backup_at` reminder after 7 days; helpers in `config/backup.php`.
+- [x] Daily Release Log (`staff/release-log.php`, authenticated staff): printable A4 day log with date navigation, staff/treasurer signature lines, conditional fee/exemption/OR columns; helpers in `config/release_log.php`; links added to admin nav, dashboard, reports/settings/retention/profile/backup.
+- [x] Docs: `docs/WHITE_LABEL.md`, `docs/BACKUP_RESTORE.md`; README/OPERATIONS/TEST_PLAN updated (QR test #95; S6 checks #101–112); unit tests added (143 total).
+- [x] Checks: PHP lint clean, `php tests/unit.php` all pass, `git diff --check` clean.
+- [x] Deployed to main `/htdocs` (15 files, sizes verified; no DB migration); live 34/34 checks passed (profile export/import validation, invalid upload rejected, backup gz stream + 8 tables, reminder update, release log rows/fallback, certificate/edit previews, logo cache-bust, unauth redirects, bad CSRF 403); temp session/endpoints removed; audit chain intact (64 hashed + 78 legacy). Live backup artifacts: pre-change file backup + test backup gz under `~/backups/s6-live-20261223/` (mode 600).
+- [ ] Remaining manual visual check: A4 certificate/release-log print and physical phone QR scan (user).
+
 ## Remaining work (see `WORK_BREAKDOWN.md`)
-1. S5 fees/exemptions/OR fields + daily release log (needs fee schedule + exemption decisions).
-2. Analytics dashboard (`staff/reports.php`) using `source`.
-3. Polish: white-label profile, backup page, treasurer CSV.
+1. S5 fees/exemptions/OR fields (needs fee schedule + exemption decisions); daily release log already implemented and will show fee/OR columns automatically once schema columns exist.
+2. Analytics dashboard (`staff/reports.php`) using `source` — implemented in S4; verify/monitor live.
+3. Polish: white-label profile, backup page, treasurer CSV — DONE (S4 + S6 deployed); restore drill to be run periodically per `docs/BACKUP_RESTORE.md`.
 4. Capstone port (Track 2): accessibility → purpose chips → rejection templates → masked verify → anonymous UX metrics.
 5. Usability test + survey (30–50 respondents) → findings + fixes.
 

@@ -51,6 +51,8 @@ function barangay_settings_defaults(): array {
         "verification_retention_days" => "0",
         // Internal: hash of the last audit row removed by a retention purge.
         "audit_chain_anchor" => "",
+        // Internal: timestamp of the last admin database backup download.
+        "last_backup_at" => "",
     ];
 }
 

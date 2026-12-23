@@ -10,6 +10,16 @@ require __DIR__ . "/../config/requests.php";
 require __DIR__ . "/../config/processing.php";
 require __DIR__ . "/../config/audit.php";
 require __DIR__ . "/../config/reports.php";
+require __DIR__ . "/../config/profile.php";
+require __DIR__ . "/../config/backup.php";
+require __DIR__ . "/../config/release_log.php";
+require __DIR__ . "/../config/certificate_render.php";
+
+if (!function_exists("h")) {
+    function h(?string $s): string {
+        return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
+    }
+}
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -280,6 +290,84 @@ check("report source labels", report_source_label("online") === "Online" && repo
 $rangeOk = report_date_range("2026-12-01", "2026-12-31");
 check("report date range valid", $rangeOk !== null && $rangeOk["start"] === "2026-12-01 00:00:00" && $rangeOk["end"] === "2027-01-01 00:00:00");
 check("report date range rejects invalid/reversed/too long", report_date_range("2026-12-31", "2026-12-01") === null && report_date_range("2026-02-30", "2026-03-01") === null && report_date_range("2025-01-01", "2026-12-31") === null);
+
+// S6 white-label profile export/import.
+$profileSettings = array_merge(barangay_settings_defaults(), [
+    "barangay_name" => "Barangay Masagana",
+    "city" => "Lungsod ng Halimbawa",
+    "watermark_enabled" => "0",
+    "verification_hmac_key" => str_repeat("ab", 32),
+    "audit_chain_anchor" => str_repeat("cd", 32),
+    "captain_signature_file" => "captain-0123456789abcdef.png",
+    "last_backup_at" => "2026-12-23 10:00:00",
+]);
+$profileData = profile_export_data($profileSettings, "2026-12-23T10:00:00+08:00");
+check("profile export envelope", $profileData["format"] === "barangay-portal-profile" && $profileData["version"] === 1 && $profileData["generated_at"] === "2026-12-23T10:00:00+08:00");
+check("profile export includes public settings", $profileData["settings"]["barangay_name"] === "Barangay Masagana" && $profileData["settings"]["watermark_enabled"] === "0");
+check(
+    "profile export excludes secrets and internal settings",
+    !array_key_exists("verification_hmac_key", $profileData["settings"])
+        && !array_key_exists("audit_chain_anchor", $profileData["settings"])
+        && !array_key_exists("captain_signature_file", $profileData["settings"])
+        && !array_key_exists("last_backup_at", $profileData["settings"])
+);
+$profileJson = profile_export_json($profileSettings, "2026-12-23T10:00:00+08:00");
+[$roundTripProfile, $roundTripErrors] = profile_import_parse($profileJson);
+check("profile JSON round-trips public settings", $roundTripErrors === [] && $roundTripProfile !== null && $roundTripProfile["barangay_name"] === "Barangay Masagana" && $roundTripProfile["watermark_enabled"] === "0");
+check(
+    "profile import ignores internal keys even if present",
+    !array_key_exists("verification_hmac_key", $roundTripProfile ?? [])
+        && !array_key_exists("audit_chain_anchor", $roundTripProfile ?? [])
+        && !array_key_exists("captain_signature_file", $roundTripProfile ?? [])
+        && !array_key_exists("last_backup_at", $roundTripProfile ?? [])
+);
+[$validatedProfile, $profileErrors] = profile_import_validate($profileJson);
+check("profile validation accepts exported profile", $profileErrors === [] && $validatedProfile["barangay_name"] === "Barangay Masagana" && $validatedProfile["watermark_enabled"] === "0");
+check(
+    "profile validation never returns secret keys",
+    !array_key_exists("verification_hmac_key", $validatedProfile)
+        && !array_key_exists("audit_chain_anchor", $validatedProfile)
+        && !array_key_exists("captain_signature_file", $validatedProfile)
+        && !array_key_exists("last_backup_at", $validatedProfile)
+);
+[$partialProfile, $profileErrors] = profile_import_validate('{"format":"barangay-portal-profile","version":1,"settings":{"barangay_name":"Barangay B","verification_hmac_key":"' . str_repeat("ef", 32) . '"}}');
+check("partial profile imports public field, fills defaults, drops secret", $profileErrors === [] && $partialProfile["barangay_name"] === "Barangay B" && $partialProfile["city"] === "Sample City" && !array_key_exists("verification_hmac_key", $partialProfile));
+[$badProfile, $profileErrors] = profile_import_parse('{"format":"other","version":1,"settings":{}}');
+check("profile parser rejects wrong envelope format", $badProfile === null && $profileErrors !== []);
+[$badProfile, $profileErrors] = profile_import_parse('{not json');
+check("profile parser rejects invalid JSON", $badProfile === null && $profileErrors !== []);
+[$badProfile, $profileErrors] = profile_import_validate('{"format":"barangay-portal-profile","version":1,"settings":{"barangay_name":""}}');
+check("profile validation rejects invalid public settings", $badProfile === [] && $profileErrors !== []);
+
+// S6 database backup helpers.
+check("backup identifier quoting escapes backticks", backup_quote_identifier("weird`name") === "`weird``name`");
+check("backup string escaping covers quotes, slashes, newlines", backup_sql_string("O'Brien\\path\nline") === "'O\\'Brien\\\\path\\nline'");
+check("backup SQL literals handle null and booleans", backup_sql_literal(null) === "NULL" && backup_sql_literal(true) === "1" && backup_sql_literal(false) === "0" && backup_sql_literal("x") === "'x'");
+$insertSql = backup_insert_statement("requests", ["id", "name"], ["(1, 'Juan')", "(2, 'Maria')"]);
+check("backup insert statement batches rows", str_starts_with($insertSql, "INSERT INTO `requests` (`id`, `name`) VALUES\n  (1, 'Juan'),\n  (2, 'Maria');"));
+check("backup age counts days and handles missing/invalid", backup_age_days("2026-12-20 10:00:00", "2026-12-23 10:00:00") === 3 && backup_age_days("", "2026-12-23 10:00:00") === null && backup_age_days("not-a-date", "2026-12-23 10:00:00") === null);
+$backupFresh = backup_status("2026-12-23 09:00:00", "2026-12-23 10:00:00");
+$backupDue = backup_status("2026-12-14 10:00:00", "2026-12-23 10:00:00");
+$backupNone = backup_status("", "2026-12-23 10:00:00");
+check("backup reminder status thresholds", $backupFresh["due"] === false && $backupFresh["label"] === "Today" && $backupFresh["age_days"] === 0);
+check("backup reminder flags over 7 days", $backupDue["due"] === true && $backupDue["age_days"] === 9 && $backupNone["due"] === true && $backupNone["age_days"] === null);
+
+// S6 printable daily release log helpers.
+check("release log date validation", release_log_date_valid("2026-12-23") && release_log_date_valid("2028-02-29") && !release_log_date_valid("2026-02-29") && !release_log_date_valid("26-12-23") && !release_log_date_valid("2026-13-01"));
+$releaseBounds = release_log_day_bounds("2026-12-23");
+check("release log day bounds in Manila", $releaseBounds !== null && $releaseBounds["start"] === "2026-12-23 00:00:00" && $releaseBounds["end"] === "2026-12-24 00:00:00" && $releaseBounds["label"] === "December 23, 2026" && $releaseBounds["weekday"] === "Wednesday");
+check("release log date bounds reject invalid dates", release_log_day_bounds("2026-02-30") === null);
+check("release log date shift crosses month/year and leap day", release_log_shift_date("2026-12-31", 1) === "2027-01-01" && release_log_shift_date("2027-01-01", -1) === "2026-12-31" && release_log_shift_date("2028-02-28", 1) === "2028-02-29");
+
+// QR sizing / logo cache-bust regressions.
+$certificateSource = (string) file_get_contents(__DIR__ . "/../staff/certificate.php");
+check("certificate QR uses larger low-density canvas", str_contains($certificateSource, "width: 600") && str_contains($certificateSource, "CorrectLevel.L") && str_contains($certificateSource, "width: 1.55in"));
+$editCertSource = (string) file_get_contents(__DIR__ . "/../staff/edit-certificate.php");
+check("edit certificate preview loads QR script and sheet styles", str_contains($editCertSource, "qrcode.min.js?v=3") && str_contains($editCertSource, ".cert-sheet"));
+$logoHtml = certificate_logo("seal.png", "Barangay seal", __DIR__ . "/../staff");
+check("certificate logo URL is cache-busted", str_contains($logoHtml, 'src="seal.png?v=') && str_contains($logoHtml, 'alt="Barangay seal"'));
+$missingLogo = certificate_logo("missing.png", "Barangay <seal>", __DIR__ . "/../staff");
+check("missing certificate logo falls back to escaped label", str_contains($missingLogo, 'class="logo empty"') && str_contains($missingLogo, "Barangay &lt;seal&gt;"));
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");

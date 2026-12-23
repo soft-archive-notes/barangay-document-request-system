@@ -206,6 +206,7 @@ if (!$r) {
 // Build preview if not already built (initial GET view).
 if (!$showPreview) {
     $preview = render_certificate_body($r, $settings, $staffDir);
+    $showPreview = true;
 }
 
 $token = h(csrf_token());
@@ -248,6 +249,39 @@ page_top("Edit Certificate — " . h($r["request_number"]));
   .btn-secondary { background: var(--surface-soft); color: var(--accent); border: 1px solid var(--line); }
   .btn-secondary:hover { border-color: var(--accent); background: var(--card); }
   .saved-msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #e7f6ec; color: #156936; border: 1px solid #b7e0c4; font-size: 0.88rem; }
+  .cert-preview-scroll { border: 1px solid #ddd; border-radius: 8px; padding: 12px; background: #eef1f5; overflow-x: auto; }
+  .cert-sheet {
+    position: relative; overflow: hidden; width: 8.5in; min-height: 11in; margin: 0 auto; padding: .45in;
+    background: #fff; color: #000; font-family: "Times New Roman", serif; font-size: 16px; line-height: 1.6;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .cert-sheet header { display: flex; align-items: center; justify-content: space-between; text-align: center; border-bottom: 5px double #5f8a3c; padding-bottom: 10px; }
+  .cert-sheet header h2 { margin: 2px 0; font-size: 18px; }
+  .cert-sheet .logo { width: 1.15in; height: 1.15in; object-fit: contain; }
+  .cert-sheet .logo.empty, .cert-sheet .empty { border: 1px dashed #999; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #777; }
+  .cert-sheet .motto { font: bold 22px Arial, sans-serif; }
+  .cert-sheet .body { display: flex; }
+  .cert-sheet aside { width: 2.05in; flex: none; border-right: 5px double #5f8a3c; padding: 8px 8px 0 0; font-size: 12px; min-height: 9.6in; }
+  .cert-sheet aside p { margin: 0 0 9px; }
+  .cert-sheet section { flex: 1; padding: 12px 0 0 .22in; font-size: 16px; line-height: 1.6; }
+  .cert-sheet h1 { text-align: center; font-size: 27px; margin: 0 0 6px; }
+  .cert-sheet h1.long { font-size: 21px; }
+  .cert-sheet .for { border: 1px solid #000; border-radius: 8px; padding: 4px 10px; text-align: center; font-weight: bold; text-transform: uppercase; }
+  .cert-sheet .ref-line { text-align: center; font-size: 11px; margin: -3px 0 8px; letter-spacing: 0.02em; }
+  .cert-sheet .text { text-indent: .5in; text-align: justify; }
+  .cert-sheet .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
+  .cert-sheet .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .55in; line-height: 1.3; }
+  .cert-sheet .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
+  .cert-sheet .captain-sign { display: block; max-height: .6in; max-width: 2.2in; margin: 0 auto 2px; object-fit: contain; }
+  .cert-sheet .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .24in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
+  .cert-sheet .verify-qr { flex: none; width: 1.55in; height: 1.55in; padding: .10in; border: 1px solid #000; background: #fff; }
+  .cert-sheet .verify-qr img, .cert-sheet .verify-qr canvas { display: block; width: 100% !important; height: 100% !important; }
+  .cert-sheet .verify-text { min-width: 0; font-size: 9.5px; text-align: left; overflow-wrap: anywhere; }
+  .cert-sheet .verify-text strong { font-size: 10.5px; letter-spacing: 0.03em; }
+  .cert-sheet .verify-site { font-weight: bold; font-size: 9.5px; overflow-wrap: anywhere; }
+  .cert-sheet .verify-fp { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: bold; letter-spacing: 0.05em; }
+  .cert-sheet .verify-url { display: block; margin-top: 3px; font-size: 7.2px; line-height: 1.2; color: #333; word-break: break-all; }
+  .cert-sheet .sample { position: absolute; top: 45%; left: 0; width: 100%; text-align: center; transform: rotate(-35deg); font: bold 64px Arial, sans-serif; color: rgba(200,0,0,.18); pointer-events: none; }
 </style>
 <?php
 if ($error !== "") {
@@ -319,11 +353,28 @@ if (isset($_GET["saved"]) && $_GET["saved"] === "1") {
 <?php if ($showPreview && $preview !== ""): ?>
 <section class="group-card preview-wrap">
   <div class="preview-title">Live Certificate Preview (current settings template)</div>
-  <div style="border:1px solid #ddd; border-radius:8px; padding:12px; background:#fff; font-family:'Times New Roman',serif; font-size:14px; line-height:1.6; color:#000;">
-    <?= $preview ?>
+  <div class="cert-preview-scroll">
+    <div class="cert-sheet">
+      <?= $preview ?>
+    </div>
   </div>
   <p class="hint" style="margin:8px 0 0;">Preview uses the current Barangay Settings template. Saved corrections regenerate the certificate with the same reference number.</p>
 </section>
+<?php if (str_contains($preview, 'id="verify-qr"')): ?>
+<script src="../assets/vendor/qrcode.min.js?v=3"></script>
+<script>
+(function () {
+  var box = document.getElementById("verify-qr");
+  if (!box || typeof window.QRCode !== "function") { return; }
+  new window.QRCode(box, {
+    text: box.getAttribute("data-url") || "",
+    width: 600,
+    height: 600,
+    correctLevel: QRCode.CorrectLevel.L
+  });
+})();
+</script>
+<?php endif; ?>
 <?php endif; ?>
 <?php
 page_bottom();

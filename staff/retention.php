@@ -190,7 +190,7 @@ page_top("Data Retention");
 
 <section class="group-card">
   <h2 class="group-title">Data Retention &amp; Cleanup</h2>
-  <p class="hint">Retention windows come from <a href="settings.php">Barangay Settings</a>. 0 days means keep forever / disabled. Purging deletes old request personal data but keeps a minimal verification tombstone (document type, masked name, issue date, expiry/revoked status) so old QR codes still show a result on <code>verify.php</code>. Purged requests cannot be restored from the app — keep a database backup first.</p>
+  <p class="hint">Retention windows come from <a href="settings.php">Barangay Settings</a>. 0 days means keep forever / disabled. Purging deletes old request personal data but keeps a minimal verification tombstone (document type, masked name, issue date, expiry/revoked status) so old QR codes still show a result on <code>verify.php</code>. Purged requests cannot be restored from the app — <a href="backup.php">download a database backup</a> first.</p>
   <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:0.9rem;">
     <tr>
       <th style="text-align:left;padding:6px 0;">Data</th>

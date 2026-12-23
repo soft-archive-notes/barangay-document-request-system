@@ -576,6 +576,7 @@ if ($ref === "") {
         echo '</div>';
     }
     echo '<div class="filter-pills">';
+    echo '<a class="nav-btn" href="release-log.php">Daily Release Log</a>';
     echo '<a class="nav-btn" href="new-request.php">+ New walk-in request</a>';
     echo '<a class="nav-btn" href="../flyer.php" target="_blank" rel="noopener">Print flyer</a>';
     echo '</div>';

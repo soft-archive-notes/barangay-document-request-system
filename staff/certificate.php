@@ -195,13 +195,16 @@ function logo($file, $label) {
   .sign { width: 3.2in; border-top: 1px solid #000; margin-top: .55in; line-height: 1.3; }
   .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
   .captain-sign { display: block; max-height: .6in; max-width: 2.2in; margin: 0 auto 2px; object-fit: contain; }
-  .verify-block { display: flex; align-items: center; gap: 9px; width: 100%; max-width: 5in; margin: .22in 0 0 auto; padding-top: 7px; border-top: 1px solid #000; line-height: 1.28; }
-  .verify-qr { flex: none; width: .95in; height: .95in; padding: 3px; border: 1px solid #000; background: #fff; }
+  .verify-block { display: flex; align-items: center; gap: .12in; width: 100%; max-width: 5.2in; margin: .24in 0 0 auto; padding-top: 8px; border-top: 1px solid #000; line-height: 1.28; }
+  /* Large QR + 4-module white quiet zone so a phone camera can scan the
+     printed page reliably even with the full signed verification URL. */
+  .verify-qr { flex: none; width: 1.55in; height: 1.55in; padding: .10in; border: 1px solid #000; background: #fff; }
   .verify-qr img, .verify-qr canvas { display: block; width: 100% !important; height: 100% !important; }
-  .verify-text { min-width: 0; font-size: 9px; text-align: left; overflow-wrap: anywhere; }
-  .verify-text strong { font-size: 10px; letter-spacing: 0.03em; }
-  .verify-fp { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: bold; letter-spacing: 0.05em; }
-  .verify-url { display: block; margin-top: 2px; font-size: 6.8px; line-height: 1.2; color: #333; word-break: break-all; }
+  .verify-text { min-width: 0; font-size: 9.5px; text-align: left; overflow-wrap: anywhere; }
+  .verify-text strong { font-size: 10.5px; letter-spacing: 0.03em; }
+  .verify-site { font-weight: bold; font-size: 9.5px; overflow-wrap: anywhere; }
+  .verify-fp { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: bold; letter-spacing: 0.05em; }
+  .verify-url { display: block; margin-top: 3px; font-size: 7.2px; line-height: 1.2; color: #333; word-break: break-all; }
   .sample { position: absolute; top: 45%; left: 0; width: 100%; text-align: center; transform: rotate(-35deg);
             font: bold 64px Arial, sans-serif; color: rgba(200,0,0,.18); pointer-events: none; }
   .print { display: block; width: 8.5in; margin: 0 auto; padding: 22px; font-size: 28px; }
@@ -214,16 +217,16 @@ function logo($file, $label) {
   <?= render_certificate_body($r, $settings, __DIR__) ?>
 </div>
 <?php if ($hasVerification): ?>
-<script src="../assets/vendor/qrcode.min.js?v=2"></script>
+<script src="../assets/vendor/qrcode.min.js?v=3"></script>
 <script>
 (function () {
   var box = document.getElementById("verify-qr");
   if (!box || typeof window.QRCode !== "function") { return; }
   new window.QRCode(box, {
     text: box.getAttribute("data-url") || "",
-    width: 300,
-    height: 300,
-    correctLevel: QRCode.CorrectLevel.M
+    width: 600,
+    height: 600,
+    correctLevel: QRCode.CorrectLevel.L
   });
 })();
 </script>
