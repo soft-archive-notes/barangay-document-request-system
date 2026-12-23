@@ -282,7 +282,7 @@ page_top("Barangay Settings");
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Fees, Exemptions &amp; OR</h2>
-    <p class="hint-text" style="margin:0 0 12px;">Set the barangay's own fee schedule; nothing here is legally hard-coded. The fee is auto-filled when staff approves a request and can be waived with an exemption reason. No online payment is collected — OR numbers are recorded at the counter and are optional (one OR may cover several documents).</p>
+    <p class="hint-text" style="margin:0 0 12px;">All documents are free by default (PHP 0.00, Free ticked). If the barangay's policy changes, enter its own fee schedule; nothing here is legally hard-coded. The fee is auto-filled when staff approves a request and can be waived with an exemption reason. No online payment is collected — OR numbers are recorded at the counter and are optional (one OR may cover several documents).</p>
     <div style="overflow-x:auto;">
       <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
         <thead>
@@ -295,7 +295,7 @@ page_top("Barangay Settings");
         </thead>
         <tbody>
           <?php foreach (fee_document_names() as $feeDocKey => $feeDocName): ?>
-          <?php $feeFree = ((string) ($settings["fee_free_" . $feeDocKey] ?? "0")) === "1"; ?>
+          <?php $feeFree = ((string) ($settings["fee_free_" . $feeDocKey] ?? "1")) === "1"; ?>
           <tr>
             <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft); vertical-align:middle;"><?= h($feeDocName) ?></td>
             <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft);">

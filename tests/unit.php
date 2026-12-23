@@ -147,7 +147,13 @@ check("settings reject negative retention days", $settingsRetentionNeg[1] !== []
 
 // S5 configurable fee schedule, exemptions, OR, and release helpers.
 $feeDefaults = barangay_settings_defaults();
-check("fee defaults are zero/editable", ($feeDefaults["fee_amount_clearance"] ?? "") === "0.00" && ($feeDefaults["fee_free_clearance"] ?? "") === "0" && str_contains((string) ($feeDefaults["fee_exemptions"] ?? ""), "RA11261"));
+$allFeeDefaultsFree = true;
+foreach (fee_document_keys() as $feeDocKey) {
+    if (($feeDefaults["fee_free_" . $feeDocKey] ?? "") !== "1" || ($feeDefaults["fee_amount_" . $feeDocKey] ?? "") !== "0.00") {
+        $allFeeDefaultsFree = false;
+    }
+}
+check("fee defaults are zero and all documents free/editable", $allFeeDefaultsFree && str_contains((string) ($feeDefaults["fee_exemptions"] ?? ""), "RA11261"));
 check("fee amount normalization accepts valid values", fee_amount_normalize("50") === "50.00" && fee_amount_normalize("1,234.5") === "1234.50" && fee_amount_normalize("0") === "0.00" && fee_amount_normalize("99999.99") === "99999.99");
 check("fee amount normalization rejects invalid values", fee_amount_normalize("-1") === "" && fee_amount_normalize("1.234") === "" && fee_amount_normalize("abc") === "" && fee_amount_normalize("100000") === "");
 [$feeExNormalized, $feeExOptions, $feeExErrors] = fee_exemptions_validate("RA11261 | First-Time Jobseeker | Unang Jobseeker\nSENIOR|Senior Citizen");

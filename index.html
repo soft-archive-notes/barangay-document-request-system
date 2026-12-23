@@ -470,7 +470,7 @@
               <p class="fee-schedule-note" style="margin:12px 0 0;"><span class="lbl-en">Possible fee exemptions (assessed at the barangay office with proof)</span><span class="lbl-fil" lang="fil">Maaaring exemption sa bayarin (tinatasa sa opisina ng barangay kasama ang patunay)</span></p>
               <ul class="fee-exemption-list" id="fee-exemption-list"></ul>
             </div>
-            <p class="helper-note bi-block">
+            <p class="helper-note bi-block" id="fee-card-note">
               <span class="lbl-en">No online payment is collected. The fee is confirmed when staff approves your request; waived fees show PHP 0.00. An official receipt (OR) number, if issued, appears on your claim stub and Track Request result.</span>
               <span class="lbl-fil" lang="fil">Walang online na bayarin. Kukumpirmahin ang bayarin kapag inaprubahan ng staff ang kahilingan; ang waived na bayarin ay PHP 0.00. Kung may official receipt (OR) number, makikita ito sa claim stub at Track Request result.</span>
             </p>
@@ -819,9 +819,20 @@
         }
 
         const feeList = lastPortalInfo.fees;
+        const allFeesFree = Array.isArray(feeList) && feeList.length > 0 && feeList.every(item => !!item.free);
         const feesCard = document.getElementById("fees-card");
         const feeScheduleList = document.getElementById("fee-schedule-list");
         if (feesCard && feeScheduleList && Array.isArray(feeList)) {
+          if (allFeesFree) {
+            const feesSummary = feesCard.querySelector("summary");
+            if (feesSummary) {
+              feesSummary.innerHTML = '<span class="lbl-en">Document fees: all free</span><span class="lbl-fil" lang="fil">Bayarin ng dokumento: libre lahat</span>';
+            }
+            const feeNote = document.getElementById("fee-card-note");
+            if (feeNote) {
+              feeNote.innerHTML = '<span class="lbl-en">All barangay documents are free. No payment is required. An official receipt (OR) number, if issued, appears on your claim stub and Track Request result.</span><span class="lbl-fil" lang="fil">Libre ang lahat ng dokumento ng barangay. Walang bayarin na kailangan. Kung may official receipt (OR) number, makikita ito sa claim stub at Track Request result.</span>';
+            }
+          }
           feeScheduleList.innerHTML = "";
           document.querySelectorAll("[data-fee-for]").forEach(el => {
             const item = feeForType(el.getAttribute("data-fee-for"));
@@ -856,14 +867,16 @@
         const exemptionList = document.getElementById("fee-exemption-list");
         if (exemptionWrap && exemptionList && Array.isArray(lastPortalInfo.exemptions)) {
           exemptionList.innerHTML = "";
-          lastPortalInfo.exemptions.forEach(item => {
-            const code = String(item.code || "");
-            if (!code) { return; }
-            const li = document.createElement("li");
-            li.textContent = tr(String(item.en || code), String(item.fil || item.en || code)) + " (" + code + ")";
-            exemptionList.appendChild(li);
-          });
-          exemptionWrap.hidden = exemptionList.children.length === 0;
+          if (!allFeesFree) {
+            lastPortalInfo.exemptions.forEach(item => {
+              const code = String(item.code || "");
+              if (!code) { return; }
+              const li = document.createElement("li");
+              li.textContent = tr(String(item.en || code), String(item.fil || item.en || code)) + " (" + code + ")";
+              exemptionList.appendChild(li);
+            });
+          }
+          exemptionWrap.hidden = allFeesFree || exemptionList.children.length === 0;
         }
 
         const card = document.getElementById("processing-times-card");
@@ -1345,7 +1358,9 @@
         if (stubFee) {
           const feeItem = data.document_type ? feeForType(data.document_type) : null;
           if (feeItem) {
-            stubFee.textContent = feeLine(feeItem, true) + " — " + tr("exemptions may be available at the barangay office", "maaaring may exemption sa opisina ng barangay");
+            stubFee.textContent = feeItem.free
+              ? feeLine(feeItem, true) + " — " + tr("no fee required", "walang bayarin")
+              : feeLine(feeItem, true) + " — " + tr("exemptions may be available at the barangay office", "maaaring may exemption sa opisina ng barangay");
           } else {
             stubFee.textContent = tr("Ask staff about the fee and possible exemptions.", "Magtanong sa staff tungkol sa bayarin at posibleng exemption.");
           }
