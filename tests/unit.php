@@ -191,6 +191,11 @@ check("verification status expired after expiry", verification_status_from_row([
 check("verification status revoked overrides expiry", verification_status_from_row(["verification_expires_at" => "2026-12-31", "verification_revoked_at" => "2026-12-21 10:00:00"], false, "2027-01-01") === "revoked");
 check("verification status replaced overrides revoked", verification_status_from_row(["verification_revoked_at" => "2026-12-21 10:00:00"], true, "2027-01-01") === "replaced");
 
+// Vendored QR encoder regression: version-15 High RS block entry was truncated
+// in qrcodejs 1.0.0, which breaks long signed verification URLs.
+$qrLib = (string) file_get_contents(__DIR__ . "/../assets/vendor/qrcode.min.js");
+check("vendored QR RS table includes version-15 H blocks", str_contains($qrLib, "[11,36,12,7,37,13]") && !str_contains($qrLib, "[11,36,12]"));
+
 // Audit hash chain helpers (pure, no database needed).
 $auditEntry = ["staff_id" => 1, "username" => "admin", "action" => "approved", "request_number" => "IND-20261220-ABC123", "created_at" => "2026-12-20 09:30:00"];
 $auditHashA = audit_entry_hash($auditEntry, "");

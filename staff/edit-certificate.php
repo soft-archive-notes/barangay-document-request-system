@@ -121,6 +121,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $oldCode = (string) ($r["verification_code"] ?? "");
         $oldCodeValid = verification_code_is_valid($oldCode) ? $oldCode : null;
 
+        $saved = false;
         $pdo->beginTransaction();
         try {
             // Record the edit history.
@@ -174,19 +175,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             log_action($pdo, "edited certificate details", $r["request_number"] ?? "");
 
             $pdo->commit();
-
-            $showPreview = true;
-            $preview = render_certificate_body($r, $settings, $staffDir);
-            header("Location: edit-certificate.php?id=" . $requestId . "&saved=1");
-            exit;
+            $saved = true;
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log("Certificate edit failed: " . $e->getMessage());
             if (db_table_columns($pdo, "certificate_edits") === []) {
                 $error = "The database is missing the certificate_edits table. Ask an admin to open Staff accounts → Database Upgrade, then try again.";
             } else {
                 $error = "Could not save the edit. Please try again.";
             }
+        }
+        if ($saved) {
+            header("Location: edit-certificate.php?id=" . $requestId . "&saved=1");
+            exit;
         }
     }
 }

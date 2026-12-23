@@ -72,7 +72,14 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
     }
 
     $who   = "This is to certify that <span class=\"blank\">" . h($name) . "</span>, $ageText, $sexWord, Filipino Citizen";
-    $where = "<span class=\"blank\">" . h($address) . "</span>" . (stripos($address, $barangayName) === false ? ", " . h($barangayName) : "") . ", " . h($city);
+    $whereSuffix = "";
+    if ($barangayName !== "" && stripos($address, $barangayName) === false) {
+        $whereSuffix .= ", " . h($barangayName);
+    }
+    if ($city !== "" && stripos($address, $city) === false) {
+        $whereSuffix .= ", " . h($city);
+    }
+    $where = "<span class=\"blank\">" . h($address) . "</span>" . $whereSuffix;
     $forP  = "<span class=\"blank\">" . h($purpose) . "</span>";
     $issuedDate = new DateTime("today");
     if (!empty($r["processed_at"])) {
@@ -147,7 +154,7 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
         $html[] = '<br>' . h($contactNumbers);
     }
     $html[] = '    </div>';
-    $html[] = '    ' . certificate_logo("bagong.png", "Bagong Pilipinas", $staffDir);
+    $html[] = '    ' . certificate_logo("bagong.png", "Logo", $staffDir);
     $html[] = '  </header>';
     $html[] = '';
     $html[] = '  <div class="body">';

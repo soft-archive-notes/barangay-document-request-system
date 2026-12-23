@@ -153,3 +153,14 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 92 | Summary + detail CSV | Download monthly summary CSV and detail CSV | Summary has aggregate rows only; detail has raw request rows and asks for confirmation; both are admin-only, formula-safe, logged in Activity Log |
 | 93 | Treasurer CSV | Choose a date range and download treasurer CSV | One row per request in range with stable fee/exempt/OR columns (blank until fees/OR fields exist); invalid/reversed/>366-day range returns 400; action logged |
 | 94 | Pre-migration tolerance | On an old schema without `requests.source` (staging), open reports | Page still loads, shows notice that source tracking needs the upgrade, and counts all requests as Online |
+
+## Certificate fixes + live regression checks (2026-12-23)
+
+| # | Test | Steps | Expected |
+|---|---|---|---|
+| 95 | Long verification URL QR | Open/print an approved certificate whose signed verify URL is ~190+ chars | QR canvas renders at 300x300 using `CorrectLevel.M` (no "code length overflow"); scanning/opening its URL reaches verify.php with Valid/appropriate status |
+| 96 | Certificate address dedupe | Use an address that already contains barangay/city (e.g., `Purok 1, Barangay Sample, Sample City`) and a short address (e.g., `testing`); open certificate | Full address prints once; short address gets `, Barangay Sample, Sample City` appended |
+| 97 | Logo images/label | Ensure valid PNGs exist at `staff/seal.png` and `staff/bagong.png`; open certificate | Both render as images (HTTP 200 PNG), no `.logo.empty` placeholders; secondary caption says `Logo`, not `Bagong Pilipinas` |
+| 98 | Manila timestamp sync | After a new assisted/approve/edit/revoke/logout action, compare activity log, QR revoke timestamp, and dashboard with current Asia/Manila time | Timestamps match current Manila time (no +390s host clock skew) |
+| 99 | Atomic edit save | As admin, save an approved certificate edit with a reason | POST returns 302 `edit-certificate.php?id=...&saved=1` (empty body), signed-in landing page shows saved message; edit history + log + rotated QR committed together; old QR shows Replaced / Outdated; no partial-write error |
+| 100 | Temp-data cleanup | After live regression with temporary requests | Temp request rows, edit history, and tombstones removed; audit hash chain intact; user data untouched |

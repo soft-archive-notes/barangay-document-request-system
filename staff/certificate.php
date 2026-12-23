@@ -94,7 +94,14 @@ if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
 function blank($v) { return '<span class="blank">' . h($v) . '</span>'; }
 
 $who   = "This is to certify that " . blank($name) . ", $ageText, $sexWord, Filipino Citizen";
-$where = blank($address) . (stripos($address, $barangayName) === false ? ", " . h($barangayName) : "") . ", " . h($city);
+$whereSuffix = "";
+if ($barangayName !== "" && stripos($address, $barangayName) === false) {
+    $whereSuffix .= ", " . h($barangayName);
+}
+if ($city !== "" && stripos($address, $city) === false) {
+    $whereSuffix .= ", " . h($city);
+}
+$where = blank($address) . $whereSuffix;
 $forP  = blank($purpose);
 $issuedDate = new DateTime("today");
 if (!empty($r["processed_at"])) {
@@ -207,15 +214,16 @@ function logo($file, $label) {
   <?= render_certificate_body($r, $settings, __DIR__) ?>
 </div>
 <?php if ($hasVerification): ?>
-<script src="../assets/vendor/qrcode.min.js"></script>
+<script src="../assets/vendor/qrcode.min.js?v=2"></script>
 <script>
 (function () {
   var box = document.getElementById("verify-qr");
   if (!box || typeof window.QRCode !== "function") { return; }
   new window.QRCode(box, {
     text: box.getAttribute("data-url") || "",
-    width: 104,
-    height: 104
+    width: 300,
+    height: 300,
+    correctLevel: QRCode.CorrectLevel.M
   });
 })();
 </script>

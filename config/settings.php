@@ -59,16 +59,26 @@ function settings_table(PDO $pdo): void {
     if ($ready) {
         return;
     }
-    $pdo->exec(
-        "CREATE TABLE IF NOT EXISTS barangay_settings (
-            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-            setting_key VARCHAR(60) NOT NULL,
-            setting_value TEXT NOT NULL,
-            updated_by VARCHAR(50) NOT NULL DEFAULT '',
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            UNIQUE KEY uq_settings_key (setting_key)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-    );
+    // Avoid no-op DDL inside transactions: CREATE TABLE implicitly commits in
+    // MySQL/MariaDB even with IF NOT EXISTS. Only create when truly missing.
+    $exists = false;
+    try {
+        $exists = $pdo->query("SHOW TABLES LIKE 'barangay_settings'")->fetchColumn() !== false;
+    } catch (Throwable $e) {
+        $exists = false;
+    }
+    if (!$exists) {
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS barangay_settings (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                setting_key VARCHAR(60) NOT NULL,
+                setting_value TEXT NOT NULL,
+                updated_by VARCHAR(50) NOT NULL DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_settings_key (setting_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+    }
     $ready = true;
 }
 

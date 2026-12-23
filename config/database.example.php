@@ -22,6 +22,10 @@ try {
     );
     // Keep MySQL timestamps on Philippine time, matching PHP.
     $pdo->exec("SET time_zone = '+08:00'");
+    // The shared database host clock can drift ahead of PHP's clock. Pin this
+    // session's NOW()/CURRENT_TIMESTAMP to PHP's timestamp so audit logs and
+    // verification timestamps match Manila time.
+    $pdo->exec("SET timestamp = " . (int) time());
 
 } catch (PDOException $e) {
     error_log($e->getMessage());

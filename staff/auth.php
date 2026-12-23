@@ -161,18 +161,29 @@ function make_log_table(PDO $pdo): void {
     if ($ready) {
         return;
     }
-    $pdo->exec(
-        "CREATE TABLE IF NOT EXISTS logs (
-            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-            staff_id INT UNSIGNED NOT NULL,
-            username VARCHAR(50) NOT NULL,
-            action VARCHAR(100) NOT NULL,
-            request_number VARCHAR(32) NOT NULL DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            prev_hash CHAR(64) NOT NULL DEFAULT '',
-            entry_hash CHAR(64) NOT NULL DEFAULT ''
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-    );
+    // Only run DDL when the table is actually missing. CREATE TABLE implicitly
+    // commits in MySQL/MariaDB even with IF NOT EXISTS, which would break
+    // transactions that call log_action() (such as certificate edits).
+    $exists = false;
+    try {
+        $exists = $pdo->query("SHOW TABLES LIKE 'logs'")->fetchColumn() !== false;
+    } catch (Throwable $e) {
+        $exists = false;
+    }
+    if (!$exists) {
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS logs (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                staff_id INT UNSIGNED NOT NULL,
+                username VARCHAR(50) NOT NULL,
+                action VARCHAR(100) NOT NULL,
+                request_number VARCHAR(32) NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                prev_hash CHAR(64) NOT NULL DEFAULT '',
+                entry_hash CHAR(64) NOT NULL DEFAULT ''
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+    }
     $ready = true;
 }
 
