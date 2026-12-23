@@ -5,8 +5,8 @@ require_once __DIR__ . "/config/settings.php";
 require_once __DIR__ . "/config/verification.php";
 
 $settings = get_settings($pdo);
-$barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Estefania";
-$city = trim((string) ($settings["city"] ?? "")) ?: "Bacolod City";
+$barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Sample";
+$city = trim((string) ($settings["city"] ?? "")) ?: "Sample City";
 $baseUrl = verification_base_url($settings);
 $portalUrl = rtrim($baseUrl, "/") . "/index.html";
 $trackUrl = rtrim($baseUrl, "/") . "/track.php";

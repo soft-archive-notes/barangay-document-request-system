@@ -7,20 +7,20 @@ require_once __DIR__ . "/schema.php";
 
 function barangay_settings_defaults(): array {
     return [
-        "barangay_name" => "Barangay Estefania",
-        "city" => "Bacolod City",
-        "address_line" => "Barangay Estefania, Bacolod City 6100, Philippines",
-        "contact_numbers" => "034 - 433 - 5108; 034 - 707 - 0817",
-        "motto" => "ASENSO ESTEFANIA!",
-        "captain_name" => "HON. JUAN DELA CRUZ",
+        "barangay_name" => "Barangay Sample",
+        "city" => "Sample City",
+        "address_line" => "Barangay Sample, Sample City 0000, Philippines",
+        "contact_numbers" => "000 - 000 - 0000; 000 - 000 - 0001",
+        "motto" => "Serbisyo Para sa Lahat",
+        "captain_name" => "Sample Punong Barangay",
         "council_members" => "SAMPLE MEMBER 1\nSAMPLE MEMBER 2\nSAMPLE MEMBER 3\nSAMPLE MEMBER 4\nSAMPLE MEMBER 5\nSAMPLE MEMBER 6\nSAMPLE MEMBER 7",
         "sk_chair_name" => "HON. SAMPLE SK CHAIRMAN",
         "secretary_name" => "SAMPLE SECRETARY",
         "treasurer_name" => "SAMPLE TREASURER",
         "watermark_enabled" => "1",
-        // Official HTTPS address used in certificate QR codes. Empty means
-        // "use the current request domain" until an admin sets it.
-        "app_base_url" => "",
+        // HTTPS address used in certificate QR codes. Defaults to the
+        // current capstone demo URL; admins can override it in settings.
+        "app_base_url" => "https://indigencyportal.infinityfreeapp.com",
         // Randomly named captain signature image under staff/signatures/.
         "captain_signature_file" => "",
         // Privacy notice version + effective date shown on privacy.php and

@@ -34,13 +34,13 @@ if ($verifiedRow !== null) {
 }
 
 $settings = get_settings($pdo);
-$barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Estefania";
-$city = trim((string) ($settings["city"] ?? "")) ?: "Bacolod City";
-$addressLine = trim((string) ($settings["address_line"] ?? "")) ?: ($barangayName . ", " . $city . " 6100, Philippines");
+$barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Sample";
+$city = trim((string) ($settings["city"] ?? "")) ?: "Sample City";
+$addressLine = trim((string) ($settings["address_line"] ?? "")) ?: ($barangayName . ", " . $city . " 0000, Philippines");
 $contactNumbers = trim((string) ($settings["contact_numbers"] ?? ""));
 $motto = trim((string) ($settings["motto"] ?? ""));
 $watermarkEnabled = ($settings["watermark_enabled"] ?? "1") === "1";
-$captain   = trim((string) ($r["captain_signatory"] ?? "")) ?: (trim((string) ($settings["captain_name"] ?? "")) ?: "HON. SAMPLE PUNONG BARANGAY");
+$captain   = trim((string) ($r["captain_signatory"] ?? "")) ?: (trim((string) ($settings["captain_name"] ?? "")) ?: "Sample Punong Barangay");
 $signatureUrl = verification_signature_url_from_name((string) ($r["captain_signature_file"] ?? ""));
 $verificationCode = trim((string) ($r["verification_code"] ?? ""));
 $documentHash = trim((string) ($r["cert_document_hash"] ?? ""));

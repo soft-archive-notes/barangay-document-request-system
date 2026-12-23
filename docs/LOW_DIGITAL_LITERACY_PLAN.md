@@ -10,7 +10,7 @@ Date: 2026-12-22
 ### Q1. Language — which language(s) should the resident portal use?
 - [x] English + Filipino (Tagalog) labels side by side
 - [ ] Filipino (Tagalog) only
-- [ ] English + Filipino + Hiligaynon (Bacolod / Barangay Estefania)
+- [ ] English + Filipino + Hiligaynon (Sample City / Barangay Sample)
 - [ ] Other: ______________________________________________
 
 Answer: **English + Filipino (Tagalog) side by side**, paired with a clean language toggle (`Bilingual | English | Filipino`) so small screens (320px) stay uncluttered and readable.

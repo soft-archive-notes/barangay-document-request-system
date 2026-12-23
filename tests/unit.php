@@ -71,12 +71,12 @@ check("username rejects short names", !valid_staff_username("ab"));
 
 // Settings validation (pure, no database needed).
 $settingsInput = [
-    "barangay_name" => "Barangay Estefania",
-    "city" => "Bacolod City",
-    "address_line" => "Barangay Estefania, Bacolod City 6100, Philippines",
-    "contact_numbers" => "034 - 433 - 5108",
-    "motto" => "ASENSO ESTEFANIA!",
-    "captain_name" => "HON. JUAN DELA CRUZ",
+    "barangay_name" => "Barangay Sample",
+    "city" => "Sample City",
+    "address_line" => "Barangay Sample, Sample City 0000, Philippines",
+    "contact_numbers" => "000 - 000 - 0000; 000 - 000 - 0001",
+    "motto" => "Serbisyo Para sa Lahat",
+    "captain_name" => "Sample Punong Barangay",
     "sk_chair_name" => "HON. SAMPLE SK CHAIRMAN",
     "secretary_name" => "SAMPLE SECRETARY",
     "treasurer_name" => "SAMPLE TREASURER",
@@ -148,16 +148,16 @@ $sampleRequest = [
     "last_name" => "Dela Cruz",
     "sex" => "Male",
     "birthdate" => "1990-01-02",
-    "address" => "Purok 1, Barangay Estefania",
+    "address" => "Purok 1, Barangay Sample",
     "purpose" => "Employment",
     "details" => "",
     "processed_at" => "2026-12-20 09:30:00",
 ];
-$fpA = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpB = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpTampered = verification_fingerprint(array_merge($sampleRequest, ["last_name" => "Other"]), "HON. JUAN DELA CRUZ", $codeA, "Barangay Estefania");
-$fpSignatory = verification_fingerprint($sampleRequest, "HON. OTHER CAPTAIN", $codeA, "Barangay Estefania");
-$fpCode = verification_fingerprint($sampleRequest, "HON. JUAN DELA CRUZ", $codeB, "Barangay Estefania");
+$fpA = verification_fingerprint($sampleRequest, "Sample Punong Barangay", $codeA, "Barangay Sample");
+$fpB = verification_fingerprint($sampleRequest, "Sample Punong Barangay", $codeA, "Barangay Sample");
+$fpTampered = verification_fingerprint(array_merge($sampleRequest, ["last_name" => "Other"]), "Sample Punong Barangay", $codeA, "Barangay Sample");
+$fpSignatory = verification_fingerprint($sampleRequest, "HON. OTHER CAPTAIN", $codeA, "Barangay Sample");
+$fpCode = verification_fingerprint($sampleRequest, "Sample Punong Barangay", $codeB, "Barangay Sample");
 check("document fingerprint is 64 hex characters", (bool) preg_match('/^[a-f0-9]{64}$/', $fpA));
 check("document fingerprint is deterministic", $fpA === $fpB);
 check("document fingerprint changes when a field changes", $fpA !== $fpTampered);
@@ -221,7 +221,7 @@ $validRequest = [
     "last" => "Dela Cruz",
     "sex" => "Male",
     "birthdate" => "1990-01-02",
-    "address" => "Purok 1, Barangay Estefania",
+    "address" => "Purok 1, Barangay Sample",
     "details" => "",
     "consent" => "1",
 ];

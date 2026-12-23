@@ -101,7 +101,7 @@ function pn_h(?string $s): string {
     <h2>8. How to exercise your rights or contact us</h2>
     <p>To exercise any of the above rights, or for questions about this notice, contact:</p>
     <p>
-      Rico John M. Renoy<br>
+      Capstone Project Team<br>
       Email: coding1234.e@gmail.com
     </p>
     <p class="small">National Privacy Commission: https://www.privacy.gov.ph</p>

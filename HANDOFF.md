@@ -414,3 +414,15 @@ Implemented on `main` branch `kilo-work`; **not deployed yet**. No schema change
   verification; approve deploying the Phase 1 notice/renderer files.
 - Live DB unchanged (19 requests: 18 approved, 1 pending). Retention
   archive-only mode and S5 fees/OR/exemptions are still not implemented.
+
+## Phase 1 capstone deploy + demo data reset (2026-12-23)
+
+- Backed up live copies of the 7 Phase 1 files (`index.html`, `track.php`, `verify.php`, `staff/login.php`, `privacy.php`, `flyer.php`, `config/certificate_render.php`) to `~/backups/phase1-live-files-20261223-131054` (all matched commit `411ee34` before overwrite).
+- Deployed the 7 files via curl/ftplib temp-upload + size-verify + rename. Live verified with JS-challenge cookie: all six public pages return 200 and include "Do not enter real personal information." (index.html, track.php, verify.php, staff/login.php, privacy.php, flyer.php). `config/certificate_render.php` remote size verified (11970 -> later 11961 after Phase 1 cleanup).
+- Backed up live DB to `~/backups/db/barangay-main-db-backup-20261223-133346.sql` (46,167 bytes, mode 600, outside repo; full SQL dump verified: 8 CREATE TABLE, 19 requests, 2 staff, 79 logs, 0 settings, 4 certificate_edits, 27 rate_limits, 0 tombstones).
+- Replaced live demo data via one-time token-protected temporary endpoint (deleted immediately after use; no token in repo):
+  - Settings upserted: `barangay_name=Barangay Sample`, `city=Sample City`, `address_line=Barangay Sample, Sample City 0000, Philippines`, `contact_numbers=000 - 000 - 0000; 000 - 000 - 0001`, `motto=Serbisyo Para sa Lahat`, `captain_name=Sample Punong Barangay`, `app_base_url=https://indigencyportal.infinityfreeapp.com`, `watermark_enabled=1`.
+  - Requests replaced with 19 fake rows (18 approved, 1 pending; 17 online, 2 walk-in; document types: indigency 4, clearance 4, residency 4, business 3, good_moral 2, jobseeker 1, cedula 1; surname `Sample`; reference format `IND-202612DD-SMPLXX`). Old `certificate_edits` (4) and `rate_limits` (27) cleared; logs (79), staff (2), office_status (1), tombstones (0) left unchanged.
+- Code defaults/fallbacks updated (`config/settings.php`, `config/certificate_render.php`, `staff/certificate.php`, `flyer.php`), privacy contact changed to `Capstone Project Team` / `coding1234.e@gmail.com` (`privacy.php`), tests/docs updated. Live backups of these 5 files saved to `~/backups/phase1-code-live-*` before upload; remote sizes verified. Live privacy/flyer/track checks passed (`IND-20261201-SMPL01` + last name `Sample` shows Certificate of Indigency / Approved).
+- FTP upload caveat remains: first upload attempt often stores 0 bytes; temp-upload retry + size verify + rename works reliably. `lftp` mirror avoided.
+- Phase 1 complete; ready for Phase 2 live verification. Remaining S5 fees/OR/exemptions and retention archive-only still not implemented.
