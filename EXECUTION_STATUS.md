@@ -30,7 +30,7 @@ Last updated: 2026-12-23
 - [x] Deployed `1a0af34` to main `/htdocs` (lftp stalled at 0-byte `staff/dashboard.php`; recovered by stopping stalled lftp and uploading dashboard + remaining files via curl FTP temp+verify+rename retries). All changed remote files match local sizes; live home/privacy/portal-info/login/verify 200, staff pages 302 to login when unauthenticated.
 - [x] **Database Upgrade applied live** (2026-12-23, screenshot): 7 changes applied, 0 missing / 0 blocked / 27 applied; DB backed up first.
 - [x] Live checks (screenshots): admin nav shows Monthly Report/Data Retention/Database Upgrade; retention preview loads; Monthly Report source split active (Online 19, Walk-in 0, Unknown 0); audit chain intact (1 hashed, 78 legacy); `verify.php`/`portal-info.php` load.
-- [x] Monthly Report mobile overflow fixed (`def292d`, deployed): suppressed numeric cells wrap, tables fit phone width without zooming out; confirm after refresh.
+- [x] Monthly Report mobile overflow fixed (`def292d`, deployed) and user-confirmed fixed on phone after refresh.
 - [ ] Still verify live: actual walk-in request source, signed QR verify/expiry/revoke flow, summary/detail/treasurer CSV downloads logged, print output on A4.
 - [ ] Verify live slice 1 interactions: target release line (weekends/holidays), Track page, survey button after URL set, certificate edit preview + save.
 
