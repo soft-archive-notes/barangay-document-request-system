@@ -24,12 +24,14 @@ Last updated: 2026-12-23
 
 - [x] Phase 4 S4 monthly analytics + treasurer CSV on branch `kilo-work-reports` (stacked on Group B, **not pushed/deployed yet**): `config/reports.php` helpers + tests; admin `staff/reports.php` (month picker, KPI cards, source/document/equity sections with <5 suppression, printable A4 report, summary/detail/treasurer CSVs, optional fees/OR block); admin nav link; docs + `docs/TEST_PLAN.md` checks 88–94.
 
-## NOT DEPLOYED YET
-- [ ] Verify slice 1 (`5205d77`) deploy finished once InfinityFree is reachable (log: `/data/data/com.termux/files/usr/tmp/kilo/deploy-5205d77.log`).
-- [ ] Verify live: target release line (weekends/holidays), Track page, survey button, certificate edit preview + save.
-- [ ] Merge/fast-forward Group B and S4 reports branches to `kilo-work`, push, deploy, then run **Database Upgrade** and confirm all rows read Applied.
+## DEPLOYED — LIVE DB MIGRATION PENDING (2026-12-23)
+- [x] Slice 1 (`5205d77`) deployed and verified live: `api/portal-info.php` JSON, privacy version 1.0, dynamic step-1 processing-times card, survey mentions; survey URL blank until configured in Barangay Settings.
+- [x] Group B (`47aa8f5`) + S4 reports (`1a0af34`) merged fast-forward to `kilo-work`, pushed to `origin/kilo-work`, synced to proot clone.
+- [x] Deployed `1a0af34` to main `/htdocs` (lftp stalled at 0-byte `staff/dashboard.php`; recovered by stopping stalled lftp and uploading dashboard + remaining files via curl FTP temp+verify+rename retries). All changed remote files match local sizes; live home/privacy/portal-info/login/verify 200, staff pages 302 to login when unauthenticated.
+- [ ] **Run Database Upgrade** (DB already backed up by user): admin → Database Upgrade → type `UPGRADE`; confirm every row reads Applied.
 - [ ] Verify live Group B: audit chain intact in Logs, submit online/walk-in source, test QR verify/expiry/revoke, preview retention counts (keep retention 0 until policy confirmed).
 - [ ] Verify live S4: monthly report totals/suppression/print CSS, summary/detail/treasurer CSV exports logged.
+- [ ] Verify live slice 1 interactions: target release line (weekends/holidays), Track page, survey button after URL set, certificate edit preview + save.
 
 ## Remaining work (see `WORK_BREAKDOWN.md`)
 1. S5 fees/exemptions/OR fields + daily release log (needs fee schedule + exemption decisions).
