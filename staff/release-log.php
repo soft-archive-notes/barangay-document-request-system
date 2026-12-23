@@ -220,9 +220,9 @@ page_top("Daily Release Log");
 
           $feeText = "—";
           if ($hasFeeExempt && (int) ($row["fee_exempt"] ?? 0) === 1) {
-              $feeText = "Exempt";
+              $feeText = "Waived (PHP 0.00)";
               if ($hasExemptionCode && trim((string) ($row["exemption_code"] ?? "")) !== "") {
-                  $feeText .= " (" . trim((string) $row["exemption_code"]) . ")";
+                  $feeText .= " — " . trim((string) $row["exemption_code"]);
               }
           } elseif ($hasFeeAmount && $row["fee_amount"] !== null && $row["fee_amount"] !== "") {
               $feeText = "PHP " . number_format((float) $row["fee_amount"], 2);

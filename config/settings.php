@@ -4,6 +4,7 @@
 // working even before the settings table exists.
 
 require_once __DIR__ . "/schema.php";
+require_once __DIR__ . "/fees.php";
 
 function barangay_settings_defaults(): array {
     return [
@@ -37,6 +38,32 @@ function barangay_settings_defaults(): array {
         "processing_days_good_moral" => "1",
         "processing_days_jobseeker" => "1",
         "processing_days_cedula" => "1",
+        // Configurable fee schedule per document (amount in PHP, editable
+        // label, and a free/no-fee flag). Defaults to 0.00 until the barangay
+        // sets its own policy in Barangay Settings.
+        "fee_label_indigency" => "Certificate of Indigency fee",
+        "fee_label_clearance" => "Barangay Clearance fee",
+        "fee_label_residency" => "Certificate of Residency fee",
+        "fee_label_business" => "Business Clearance fee",
+        "fee_label_good_moral" => "Certificate of Good Moral Character fee",
+        "fee_label_jobseeker" => "First-Time Jobseeker Certification fee",
+        "fee_label_cedula" => "Cedula Certification fee",
+        "fee_amount_indigency" => "0.00",
+        "fee_amount_clearance" => "0.00",
+        "fee_amount_residency" => "0.00",
+        "fee_amount_business" => "0.00",
+        "fee_amount_good_moral" => "0.00",
+        "fee_amount_jobseeker" => "0.00",
+        "fee_amount_cedula" => "0.00",
+        "fee_free_indigency" => "0",
+        "fee_free_clearance" => "0",
+        "fee_free_residency" => "0",
+        "fee_free_business" => "0",
+        "fee_free_good_moral" => "0",
+        "fee_free_jobseeker" => "0",
+        "fee_free_cedula" => "0",
+        // Editable exemption reasons: CODE | English label | Filipino label.
+        "fee_exemptions" => "RA11261|First-Time Jobseeker (RA 11261)|Unang Beses na Jobseeker (RA 11261)\nINDIGENT|Indigent resident|Mahirap na residente\nSENIOR|Senior Citizen|Senior Citizen\nPWD|Person with Disability (PWD)|May Kapansanan (PWD)\nOTHER|Other approved exemption|Iba pang aprubadong exemption",
         // Working days: 1 = Monday ... 7 = Sunday.
         "office_workdays" => "1,2,3,4,5",
         // One YYYY-MM-DD holiday closure per line.
@@ -211,6 +238,46 @@ function settings_validate_input(array $input): array {
         }
         $clean[$key] = (string) (int) $rawDays;
     }
+
+    // Fee schedule per document + editable exemption reasons.
+    $feeDocLabels = fee_document_names();
+    foreach (fee_document_keys() as $docKey) {
+        $labelKey = "fee_label_" . $docKey;
+        $amountKey = "fee_amount_" . $docKey;
+        $freeKey = "fee_free_" . $docKey;
+        $feeLabel = trim((string) ($input[$labelKey] ?? ($defaults[$labelKey] ?? "")));
+        if ($feeLabel === "") {
+            $feeLabel = $defaults[$labelKey] ?? ($feeDocLabels[$docKey] ?? "Document fee");
+        }
+        if (mb_strlen($feeLabel) > 80) {
+            $errors[] = ($feeDocLabels[$docKey] ?? $docKey) . " fee label must be 80 characters or fewer.";
+            $feeLabel = mb_substr($feeLabel, 0, 80);
+        }
+        $clean[$labelKey] = $feeLabel;
+
+        $isFree = ((string) ($input[$freeKey] ?? "0")) === "1";
+        $clean[$freeKey] = $isFree ? "1" : "0";
+        if ($isFree) {
+            $clean[$amountKey] = "0.00";
+        } else {
+            $rawAmount = trim((string) ($input[$amountKey] ?? ($defaults[$amountKey] ?? "0.00")));
+            if ($rawAmount === "") {
+                $rawAmount = ($defaults[$amountKey] ?? "0.00");
+            }
+            $amount = fee_amount_normalize($rawAmount);
+            if ($amount === "") {
+                $errors[] = ($feeDocLabels[$docKey] ?? $docKey) . " fee must be a number from 0.00 to 99999.99 with up to 2 decimals.";
+                $amount = "0.00";
+            }
+            $clean[$amountKey] = $amount;
+        }
+    }
+    $exemptRaw = (string) ($input["fee_exemptions"] ?? ($defaults["fee_exemptions"] ?? ""));
+    [$exemptClean, , $exemptErrors] = fee_exemptions_validate($exemptRaw);
+    foreach ($exemptErrors as $exemptError) {
+        $errors[] = $exemptError;
+    }
+    $clean["fee_exemptions"] = $exemptClean;
 
     $workdaysRaw = $input["office_workdays"] ?? [1, 2, 3, 4, 5];
     if (!is_array($workdaysRaw)) {

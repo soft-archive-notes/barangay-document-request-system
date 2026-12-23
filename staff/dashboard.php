@@ -3,6 +3,7 @@ require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/verification.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/processing.php";
+require_once __DIR__ . "/../config/fees.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -18,6 +19,43 @@ $requestCols = db_table_columns($pdo, "requests");
 $hasRemarks = in_array("remarks", $requestCols, true)
     && in_array("processed_by", $requestCols, true)
     && in_array("processed_at", $requestCols, true);
+$hasFees = in_array("fee_amount", $requestCols, true)
+    && in_array("fee_exempt", $requestCols, true)
+    && in_array("exemption_code", $requestCols, true)
+    && in_array("or_number", $requestCols, true);
+$hasReleased = $hasFees
+    && in_array("released_at", $requestCols, true)
+    && in_array("released_by", $requestCols, true);
+
+function dash_or_duplicate_refs(PDO $pdo, string $orNumber, int $excludeId): array {
+    $orNumber = trim($orNumber);
+    if ($orNumber === "") {
+        return [];
+    }
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT request_number FROM requests
+             WHERE TRIM(or_number) = ? AND id <> ? AND TRIM(or_number) <> ''
+             ORDER BY id DESC LIMIT 5"
+        );
+        $stmt->execute([$orNumber, $excludeId]);
+        return array_values(array_filter(array_map("strval", $stmt->fetchAll(PDO::FETCH_COLUMN))));
+    } catch (Throwable $e) {
+        error_log("Duplicate OR lookup failed: " . $e->getMessage());
+        return [];
+    }
+}
+
+function dash_redirect_target(string $ref, string $statusFilter, string $typeFilter): string {
+    $query = "ref=" . rawurlencode($ref);
+    if ($statusFilter !== "all") {
+        $query .= "&status=" . rawurlencode($statusFilter);
+    }
+    if ($typeFilter !== "all") {
+        $query .= "&type=" . rawurlencode($typeFilter);
+    }
+    return "dashboard.php?" . $query;
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "update_office_status") {
     check_token();
@@ -123,13 +161,19 @@ if (($_GET["export"] ?? "") === "csv") {
     log_action($pdo, "exported requests CSV (" . count($rows) . " rows)");
     csv_send_headers("requests-" . date("Ymd-His") . ".csv");
     $out = fopen("php://output", "w");
-    csv_write_row($out, [
+    $exportHeader = [
         "request_number", "created_at", "last_name", "first_name", "middle_name",
         "document_type", "purpose", "details", "sex", "birthdate", "address",
         "status", "remarks", "processed_by", "processed_at",
-    ]);
+    ];
+    if ($hasFees) {
+        $exportHeader = array_merge($exportHeader, [
+            "fee_amount", "fee_exempt", "exemption_code", "or_number", "released_at", "released_by",
+        ]);
+    }
+    csv_write_row($out, $exportHeader);
     foreach ($rows as $row) {
-        csv_write_row($out, [
+        $exportRow = [
             $row["request_number"] ?? "",
             $row["created_at"] ?? "",
             $row["last_name"] ?? "",
@@ -145,7 +189,18 @@ if (($_GET["export"] ?? "") === "csv") {
             $row["remarks"] ?? "",
             $row["processed_by"] ?? "",
             $row["processed_at"] ?? "",
-        ]);
+        ];
+        if ($hasFees) {
+            $exportRow = array_merge($exportRow, [
+                $row["fee_amount"] ?? "",
+                ((int) ($row["fee_exempt"] ?? 0) === 1 ? "Yes" : "No"),
+                $row["exemption_code"] ?? "",
+                $row["or_number"] ?? "",
+                $row["released_at"] ?? "",
+                $row["released_by"] ?? "",
+            ]);
+        }
+        csv_write_row($out, $exportRow);
     }
     fclose($out);
     exit;
@@ -206,49 +261,162 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
+    if ($action === "update_fee_release") {
+        if (!$hasFees) {
+            $error = "Run Database Upgrade to enable fee, exemption, OR, and release tracking.";
+        } else {
+            $requestId = (int) ($_POST["id"] ?? 0);
+            try {
+                $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? LIMIT 1");
+                $stmt->execute([$requestId]);
+                $target = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$target || (string) ($target["status"] ?? "") !== "approved") {
+                    $error = "Only approved requests can have fee, OR, or release details updated.";
+                } else {
+                    [$feeClean, $feeErrors] = fee_validate_assignment(
+                        $_POST,
+                        $dashSettings,
+                        (string) ($target["document_type"] ?? "")
+                    );
+                    if ($feeErrors) {
+                        $error = implode(" ", $feeErrors);
+                    } else {
+                        $actor = (string) ($_SESSION["username"] ?? "staff");
+                        $releaseNow = $hasReleased
+                            && trim((string) ($target["released_at"] ?? "")) === ""
+                            && !empty($_POST["marked_released"]);
+                        $setParts = [
+                            "fee_amount = ?", "fee_exempt = ?", "exemption_code = ?", "or_number = ?",
+                        ];
+                        $params = [
+                            $feeClean["fee_amount"],
+                            $feeClean["fee_exempt"],
+                            $feeClean["exemption_code"],
+                            $feeClean["or_number"],
+                        ];
+                        if ($releaseNow) {
+                            $setParts[] = "released_at = NOW()";
+                            $setParts[] = "released_by = ?";
+                            $params[] = $actor;
+                        }
+                        $params[] = $requestId;
+                        $upd = $pdo->prepare(
+                            "UPDATE requests SET " . implode(", ", $setParts)
+                            . " WHERE id = ? AND status = 'approved'"
+                        );
+                        $upd->execute($params);
+
+                        $oldFee = ($target["fee_amount"] === null || $target["fee_amount"] === "")
+                            ? "" : fee_amount_normalize((string) $target["fee_amount"]);
+                        $changed = $oldFee !== $feeClean["fee_amount"]
+                            || (int) ($target["fee_exempt"] ?? 0) !== (int) $feeClean["fee_exempt"]
+                            || trim((string) ($target["exemption_code"] ?? "")) !== $feeClean["exemption_code"]
+                            || trim((string) ($target["or_number"] ?? "")) !== $feeClean["or_number"]
+                            || $releaseNow;
+                        if ($changed) {
+                            $targetRef = $ref !== "" ? $ref : (string) ($target["request_number"] ?? "");
+                            $summary = fee_audit_summary($feeClean) . ($releaseNow ? ", released" : "");
+                            log_action($pdo, "updated fee/OR/release: " . $summary, $targetRef);
+                        }
+                        header("Location: " . dash_redirect_target(
+                            $ref !== "" ? $ref : (string) ($target["request_number"] ?? ""),
+                            $statusFilter,
+                            $typeFilter
+                        ));
+                        exit;
+                    }
+                }
+            } catch (PDOException $e) {
+                error_log("Dashboard fee/OR update failed: " . $e->getMessage());
+                $error = "Could not update fee, OR, or release details. Please try again.";
+            }
+        }
+    }
+
     $statuses = ["approve" => "approved", "reject" => "rejected"];
 
     if (isset($statuses[$action])) {
         $remarks = trim((string) ($_POST["remarks"] ?? ""));
+        $requestId = (int) ($_POST["id"] ?? 0);
+        $feeClean = null;
         if ($action === "reject" && $remarks === "") {
             $error = "A reason is required when rejecting a request.";
         } elseif (mb_strlen($remarks) > 255) {
             $error = "Remarks must be 255 characters or fewer.";
-        } else {
+        } elseif ($action === "approve" && $hasFees) {
+            try {
+                $stmt = $pdo->prepare("SELECT * FROM requests WHERE id = ? LIMIT 1");
+                $stmt->execute([$requestId]);
+                $target = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$target) {
+                    $error = "Request not found.";
+                } else {
+                    [$feeClean, $feeErrors] = fee_validate_assignment(
+                        $_POST,
+                        $dashSettings,
+                        (string) ($target["document_type"] ?? "")
+                    );
+                    if ($feeErrors) {
+                        $error = implode(" ", $feeErrors);
+                    }
+                }
+            } catch (PDOException $e) {
+                error_log("Dashboard fee validation failed: " . $e->getMessage());
+                $error = "Could not validate fee details. Please try again.";
+            }
+        }
+
+        if ($error === "") {
             try {
                 if ($hasRemarks) {
+                    $actor = (string) ($_SESSION["username"] ?? "");
+                    $setParts = [
+                        "status = ?", "remarks = ?", "processed_by = ?", "processed_at = NOW()",
+                    ];
+                    $params = [$statuses[$action], $remarks, $actor];
+                    if ($hasFees && $statuses[$action] === "approved" && is_array($feeClean)) {
+                        $setParts[] = "fee_amount = ?";
+                        $setParts[] = "fee_exempt = ?";
+                        $setParts[] = "exemption_code = ?";
+                        $setParts[] = "or_number = ?";
+                        $params[] = $feeClean["fee_amount"];
+                        $params[] = $feeClean["fee_exempt"];
+                        $params[] = $feeClean["exemption_code"];
+                        $params[] = $feeClean["or_number"];
+                    }
+                    if ($hasReleased && $statuses[$action] === "approved" && !empty($_POST["released_now"])) {
+                        $setParts[] = "released_at = NOW()";
+                        $setParts[] = "released_by = ?";
+                        $params[] = $actor;
+                    }
+                    $params[] = $requestId;
                     $stmt = $pdo->prepare(
-                        "UPDATE requests SET status = ?, remarks = ?, processed_by = ?, processed_at = NOW()
-                         WHERE id = ? AND status = 'pending'"
+                        "UPDATE requests SET " . implode(", ", $setParts)
+                        . " WHERE id = ? AND status = 'pending'"
                     );
-                    $stmt->execute([
-                        $statuses[$action],
-                        $remarks,
-                        (string) ($_SESSION["username"] ?? ""),
-                        (int) ($_POST["id"] ?? 0),
-                    ]);
+                    $stmt->execute($params);
                 } else {
                     $stmt = $pdo->prepare(
                         "UPDATE requests SET status = ? WHERE id = ? AND status = 'pending'"
                     );
-                    $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0)]);
+                    $stmt->execute([$statuses[$action], $requestId]);
                 }
                 if ($stmt->rowCount() > 0) {
+                    $actionText = $statuses[$action];
                     if ($statuses[$action] === "approved") {
                         // Snapshot the Punong Barangay signatory and issue the
                         // verification code/fingerprint while approving.
-                        verification_ensure_for_request($pdo, (int) ($_POST["id"] ?? 0));
+                        verification_ensure_for_request($pdo, $requestId);
+                        if ($hasFees && is_array($feeClean)) {
+                            $actionText .= " — " . fee_audit_summary($feeClean);
+                            if ($hasReleased && !empty($_POST["released_now"])) {
+                                $actionText .= ", released";
+                            }
+                        }
                     }
-                    log_action($pdo, $statuses[$action], $ref);
+                    log_action($pdo, $actionText, $ref);
                 }
-                $query = "ref=" . rawurlencode($ref);
-                if ($statusFilter !== "all") {
-                    $query .= "&status=" . rawurlencode($statusFilter);
-                }
-                if ($typeFilter !== "all") {
-                    $query .= "&type=" . rawurlencode($typeFilter);
-                }
-                header("Location: dashboard.php?" . $query);
+                header("Location: " . dash_redirect_target($ref, $statusFilter, $typeFilter));
                 exit;
             } catch (PDOException $e) {
                 error_log("Dashboard status update failed: " . $e->getMessage());
@@ -461,6 +629,11 @@ echo '<style>
   .req-target.overdue { color: var(--bad); font-weight: 700; }
   .req-remarks { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--line-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
   .req-remark-field { display:block; width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:0.88rem; }
+  .fee-form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px 10px; margin:8px 0; }
+  .fee-form-grid label { display:grid; gap:4px; font-size:0.8rem; font-weight:600; color:var(--label); }
+  .fee-form-grid input, .fee-form-grid select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:0.86rem; background:var(--card); color:var(--ink); }
+  .fee-check-line { display:flex; align-items:flex-start; gap:8px; font-size:0.82rem; margin:6px 0; cursor:pointer; }
+  .fee-check-line input { width:auto; margin-top:3px; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
   @media (max-width: 520px) {
     .actions { flex-direction: column; }
@@ -678,7 +851,40 @@ if (!$requests) {
             echo '<div class="req-meta" style="margin-top:5px; font-size:0.78rem;">Processed ' . h(implode(" · ", $processedBits)) . '</div>';
         }
 
+        $feeDisplay = ($hasFees && $status !== "rejected") ? fee_request_display($r, $dashSettings) : null;
+        $orNumberVal = trim((string) ($r["or_number"] ?? ""));
+        $releasedAtVal = trim((string) ($r["released_at"] ?? ""));
+        $releasedByVal = trim((string) ($r["released_by"] ?? ""));
+        $dupOrRefs = ($hasFees && $orNumberVal !== "")
+            ? dash_or_duplicate_refs($pdo, $orNumberVal, (int) $r["id"]) : [];
+        $sched = fee_schedule_for($dashSettings, (string) ($r["document_type"] ?? ""));
+        if ($hasFees && $feeDisplay) {
+            $feeBits = [];
+            if ($feeDisplay["en"] !== "") { $feeBits[] = h($feeDisplay["en"]); }
+            if ($orNumberVal !== "") { $feeBits[] = "OR No.: " . h($orNumberVal); }
+            if ($releasedAtVal !== "" || $releasedByVal !== "") {
+                $relText = trim($releasedAtVal . ($releasedByVal !== "" ? " by " . $releasedByVal : ""));
+                $feeBits[] = "Released: " . h($relText);
+            }
+            if ($feeBits) {
+                echo '<div class="req-meta" style="margin-top:5px; font-size:0.82rem;">' . implode(" · ", $feeBits) . '</div>';
+            }
+            if ($dupOrRefs) {
+                echo '<div class="req-remarks" style="border-color:#f2d18b;background:#fff6e0;color:#8a5300;"><strong>Duplicate OR warning:</strong> also used on '
+                    . h(implode(", ", $dupOrRefs)) . '. Allowed when one OR covers multiple documents.</div>';
+            }
+        }
+
         if ($ref !== "" && $status === "pending") {
+            $postFee = ($_SERVER["REQUEST_METHOD"] === "POST"
+                && (string) ($_POST["action"] ?? "") === "approve"
+                && (int) ($_POST["id"] ?? 0) === (int) $r["id"]) ? $_POST : null;
+            $pendingFeeExempt = $postFee ? !empty($postFee["fee_exempt"]) : false;
+            $pendingFeeAmount = $postFee
+                ? (string) ($postFee["fee_amount"] ?? $sched["amount"])
+                : ($sched["free"] ? "0.00" : $sched["amount"]);
+            $pendingExemption = $postFee ? strtoupper(trim((string) ($postFee["exemption_code"] ?? ""))) : "";
+            $pendingOr = $postFee ? trim((string) ($postFee["or_number"] ?? "")) : "";
             echo '<form method="post" style="margin-top:14px;">
                 <input type="hidden" name="token" value="' . $token . '">
                 <input type="hidden" name="id" value="' . (int) $r["id"] . '">
@@ -687,8 +893,40 @@ if (!$requests) {
                   <span class="field-label">Remark for resident</span>
                   <input type="text" name="remarks" maxlength="255" class="req-remark-field" placeholder="e.g., Ready for pickup after 2 working days; bring a valid ID">
                   <span class="hint">Required when rejecting.</span>
-                </label>
-                <div class="actions" style="margin-top:0;">
+                </label>';
+            if ($hasFees) {
+                $feeOptions = fee_exemptions_options($dashSettings);
+                echo '<div class="fee-form-grid">
+                  <label>Fee amount (PHP)
+                    <input type="number" name="fee_amount" min="0" max="99999.99" step="0.01" value="' . h($pendingFeeAmount) . '" aria-label="Fee amount">
+                  </label>
+                  <label>Exemption reason
+                    <select name="exemption_code" aria-label="Exemption reason" onchange="var c=this.form.querySelector(\'input[name=fee_exempt]\'); if(c){c.checked=this.value!==\'\';}">
+                      <option value="">— Not exempt —</option>';
+                foreach ($feeOptions as $opt) {
+                    $optCode = (string) $opt["code"];
+                    echo '<option value="' . h($optCode) . '"' . ($pendingExemption === $optCode ? " selected" : "")
+                        . '>' . h($optCode . " — " . (string) $opt["en"]) . '</option>';
+                }
+                echo '</select>
+                  </label>
+                  <label>OR number (optional)
+                    <input type="text" name="or_number" maxlength="40" value="' . h($pendingOr) . '" placeholder="Official receipt no." aria-label="OR number">
+                  </label>
+                </div>
+                <label class="fee-check-line">
+                  <input type="checkbox" name="fee_exempt" value="1"' . ($pendingFeeExempt ? " checked" : "") . '>
+                  <span>Waive fee (exempt) — stores PHP 0.00; no OR required.</span>
+                </label>';
+                if ($hasReleased) {
+                    echo '<label class="fee-check-line">
+                      <input type="checkbox" name="released_now" value="1">
+                      <span>Released to resident now (records release time and your username).</span>
+                    </label>';
+                }
+                echo '<p class="hint" style="margin:2px 0 8px;">Fee auto-filled from Barangay Settings. One OR may cover multiple documents; duplicate OR numbers only warn.</p>';
+            }
+            echo '<div class="actions" style="margin-top:0;">
                   <button name="action" value="approve" onclick="return confirm(\'Approve this request?\')">Approve</button>
                   <button name="action" value="reject" class="reject" onclick="return confirm(\'Reject this request?\')">Reject</button>
                   <a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>
@@ -697,6 +935,59 @@ if (!$requests) {
         }
 
         if ($status === "approved") {
+            if ($hasFees) {
+                $curExempt = (int) ($r["fee_exempt"] ?? 0) === 1;
+                $curFeeAmount = $curExempt
+                    ? $sched["amount"]
+                    : (($r["fee_amount"] === null || $r["fee_amount"] === "")
+                        ? $sched["amount"]
+                        : fee_amount_normalize((string) $r["fee_amount"]));
+                if ($curFeeAmount === "") { $curFeeAmount = "0.00"; }
+                $curCode = strtoupper(trim((string) ($r["exemption_code"] ?? "")));
+                $curOr = trim((string) ($r["or_number"] ?? ""));
+                $feeOptions = fee_exemptions_options($dashSettings);
+                echo '<details style="margin-top:10px;">
+                  <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--accent);">Release / fee &amp; OR</summary>
+                  <form method="post" style="margin-top:8px;">
+                    <input type="hidden" name="token" value="' . $token . '">
+                    <input type="hidden" name="action" value="update_fee_release">
+                    <input type="hidden" name="id" value="' . (int) $r["id"] . '">
+                    <input type="hidden" name="ref" value="' . h($ref !== "" ? $ref : (string) $r["request_number"]) . '">
+                    <div class="fee-form-grid">
+                      <label>Fee amount (PHP)
+                        <input type="number" name="fee_amount" min="0" max="99999.99" step="0.01" value="' . h($curFeeAmount) . '" aria-label="Fee amount">
+                      </label>
+                      <label>Exemption reason
+                        <select name="exemption_code" aria-label="Exemption reason" onchange="var c=this.form.querySelector(\'input[name=fee_exempt]\'); if(c){c.checked=this.value!==\'\';}">
+                          <option value="">— Not exempt —</option>';
+                foreach ($feeOptions as $opt) {
+                    $optCode = (string) $opt["code"];
+                    echo '<option value="' . h($optCode) . '"' . ($curCode === $optCode ? " selected" : "")
+                        . '>' . h($optCode . " — " . (string) $opt["en"]) . '</option>';
+                }
+                echo '</select>
+                      </label>
+                      <label>OR number (optional)
+                        <input type="text" name="or_number" maxlength="40" value="' . h($curOr) . '" placeholder="Official receipt no." aria-label="OR number">
+                      </label>
+                    </div>
+                    <label class="fee-check-line">
+                      <input type="checkbox" name="fee_exempt" value="1"' . ($curExempt ? " checked" : "") . '>
+                      <span>Waive fee (exempt) — stores PHP 0.00; no OR required.</span>
+                    </label>';
+                if ($hasReleased && $releasedAtVal === "") {
+                    echo '<label class="fee-check-line">
+                      <input type="checkbox" name="marked_released" value="1">
+                      <span>Mark as released now (records release time and your username).</span>
+                    </label>';
+                } elseif ($hasReleased && $releasedAtVal !== "") {
+                    echo '<p class="hint" style="margin:2px 0 8px;">Released ' . h($releasedAtVal)
+                        . ($releasedByVal !== "" ? " by " . h($releasedByVal) : "") . '.</p>';
+                }
+                echo '<button type="submit" style="padding:8px 14px;border-radius:8px;border:0;font-weight:700;cursor:pointer;">Save fee / OR</button>
+                  </form>
+                </details>';
+            }
             echo '<a class="btn-outline" href="edit-certificate.php?id=' . (int) $r["id"] . '">Edit details</a>';
             echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
             if ($role === "admin" && verification_columns_extended($pdo)

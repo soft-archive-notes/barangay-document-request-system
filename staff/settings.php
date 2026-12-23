@@ -281,6 +281,44 @@ page_top("Barangay Settings");
       <span class="hint-text">One date per line in YYYY-MM-DD format. Target dates skip these dates.</span>
     </label>
 
+    <h2 class="group-title" style="margin-top:22px;">Fees, Exemptions &amp; OR</h2>
+    <p class="hint-text" style="margin:0 0 12px;">Set the barangay's own fee schedule; nothing here is legally hard-coded. The fee is auto-filled when staff approves a request and can be waived with an exemption reason. No online payment is collected — OR numbers are recorded at the counter and are optional (one OR may cover several documents).</p>
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+        <thead>
+          <tr>
+            <th style="text-align:left; padding:6px 4px; border-bottom:1px solid var(--line);">Document</th>
+            <th style="text-align:left; padding:6px 4px; border-bottom:1px solid var(--line);">Fee label</th>
+            <th style="text-align:left; padding:6px 4px; border-bottom:1px solid var(--line);">Amount (PHP)</th>
+            <th style="text-align:left; padding:6px 4px; border-bottom:1px solid var(--line);">Free</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach (fee_document_names() as $feeDocKey => $feeDocName): ?>
+          <?php $feeFree = ((string) ($settings["fee_free_" . $feeDocKey] ?? "0")) === "1"; ?>
+          <tr>
+            <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft); vertical-align:middle;"><?= h($feeDocName) ?></td>
+            <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft);">
+              <input type="text" name="fee_label_<?= h($feeDocKey) ?>" maxlength="80" value="<?= h((string) ($settings["fee_label_" . $feeDocKey] ?? "")) ?>" aria-label="<?= h($feeDocName) ?> fee label" style="min-width:170px;">
+            </td>
+            <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft);">
+              <input type="number" name="fee_amount_<?= h($feeDocKey) ?>" min="0" max="99999.99" step="0.01" value="<?= h((string) ($settings["fee_amount_" . $feeDocKey] ?? "0.00")) ?>" aria-label="<?= h($feeDocName) ?> fee amount" style="width:120px;">
+            </td>
+            <td style="padding:6px 4px; border-bottom:1px solid var(--line-soft); text-align:center; vertical-align:middle;">
+              <input type="checkbox" name="fee_free_<?= h($feeDocKey) ?>" value="1" <?= $feeFree ? "checked" : "" ?> aria-label="<?= h($feeDocName) ?> is free" style="width:auto;">
+            </td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint-text">Tick <strong>Free</strong> to keep a document at PHP 0.00 regardless of the amount field. A fee of 0.00 still displays as free/zero on the public form when Free is ticked.</p>
+    <label style="margin-top:14px; display:block;">
+      <span class="field-label">Exemption reasons</span>
+      <textarea name="fee_exemptions" rows="6" placeholder="RA11261|First-Time Jobseeker (RA 11261)|Unang Beses na Jobseeker (RA 11261)"><?= h((string) ($settings["fee_exemptions"] ?? "")) ?></textarea>
+      <span class="hint-text">One per line: <code>CODE | English label | Filipino label</code>. The Filipino label is optional. Staff pick from this list when waiving a fee; fees are shown as waived (PHP 0.00).</span>
+    </label>
+
     <h2 class="group-title" style="margin-top:22px;">Retention &amp; QR Validity</h2>
     <p class="hint-text" style="margin:0 0 12px;">0 = keep forever / no expiry. Purging old records is done from <a href="retention.php">Data Retention</a> (admin only). Verification tombstones keep the minimal QR status (document type, masked name, dates) after old request details are purged.</p>
     <div class="grid-2">

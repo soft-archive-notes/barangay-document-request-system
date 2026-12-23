@@ -8,6 +8,7 @@ date_default_timezone_set("Asia/Manila");
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/processing.php";
+require_once __DIR__ . "/../config/fees.php";
 
 try {
     $settings = get_settings($pdo);
@@ -22,9 +23,23 @@ try {
             "fil" => $label[1],
         ];
     }
+    $fees = [];
+    foreach (fee_document_keys() as $type) {
+        $schedule = fee_schedule_for($settings, $type);
+        $fees[] = [
+            "document_type" => $type,
+            "label" => $schedule["label"],
+            "amount" => $schedule["amount"],
+            "amount_display" => fee_format_money($schedule["amount"]),
+            "free" => $schedule["free"],
+        ];
+    }
+    $exemptions = array_values(fee_exemptions_options($settings));
     echo json_encode([
         "privacy_notice_version" => (string) ($settings["privacy_notice_version"] ?? "1.0"),
         "processing_targets" => $targets,
+        "fees" => $fees,
+        "exemptions" => $exemptions,
         "survey_url" => (string) ($settings["survey_url"] ?? ""),
     ]);
 } catch (Throwable $e) {

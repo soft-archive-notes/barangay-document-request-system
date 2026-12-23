@@ -4,6 +4,7 @@ require __DIR__ . "/../config/ratelimit.php";
 require __DIR__ . "/../config/office.php";
 require __DIR__ . "/../config/accounts.php";
 require __DIR__ . "/../config/settings.php";
+require_once __DIR__ . "/../config/fees.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/verification.php";
 require __DIR__ . "/../config/requests.php";
@@ -143,6 +144,58 @@ $settingsRetentionBad = settings_validate_input(array_merge($settingsInput, ["re
 check("settings reject retention over 3650 days", $settingsRetentionBad[1] !== []);
 $settingsRetentionNeg = settings_validate_input(array_merge($settingsInput, ["log_retention_days" => "-5"]));
 check("settings reject negative retention days", $settingsRetentionNeg[1] !== []);
+
+// S5 configurable fee schedule, exemptions, OR, and release helpers.
+$feeDefaults = barangay_settings_defaults();
+check("fee defaults are zero/editable", ($feeDefaults["fee_amount_clearance"] ?? "") === "0.00" && ($feeDefaults["fee_free_clearance"] ?? "") === "0" && str_contains((string) ($feeDefaults["fee_exemptions"] ?? ""), "RA11261"));
+check("fee amount normalization accepts valid values", fee_amount_normalize("50") === "50.00" && fee_amount_normalize("1,234.5") === "1234.50" && fee_amount_normalize("0") === "0.00" && fee_amount_normalize("99999.99") === "99999.99");
+check("fee amount normalization rejects invalid values", fee_amount_normalize("-1") === "" && fee_amount_normalize("1.234") === "" && fee_amount_normalize("abc") === "" && fee_amount_normalize("100000") === "");
+[$feeExNormalized, $feeExOptions, $feeExErrors] = fee_exemptions_validate("RA11261 | First-Time Jobseeker | Unang Jobseeker\nSENIOR|Senior Citizen");
+check("exemption parser normalizes lines and optional Filipino label", $feeExErrors === [] && count($feeExOptions) === 2 && $feeExOptions[0]["code"] === "RA11261" && $feeExOptions[1]["fil"] === "Senior Citizen" && str_contains($feeExNormalized, "RA11261|First-Time Jobseeker|Unang Jobseeker"));
+[$feeExNormalized, $feeExOptions, $feeExErrors] = fee_exemptions_validate("SENIOR|Senior\nSENIOR|Again\nbad code|Label");
+check("exemption parser rejects duplicate and malformed codes", count($feeExErrors) >= 2 && count($feeExOptions) === 1);
+$feeSettingsInput = array_merge($settingsInput, [
+    "fee_label_clearance" => "Barangay Clearance Fee",
+    "fee_amount_clearance" => "75.50",
+    "fee_label_indigency" => "Indigency Fee",
+    "fee_amount_indigency" => "25",
+    "fee_free_indigency" => "1",
+    "fee_exemptions" => "SENIOR|Senior Citizen|Senior Citizen\nPWD|Person with Disability|May Kapansanan",
+]);
+[$cleanFees, $feeSettingsErrors] = settings_validate_input($feeSettingsInput);
+check("settings accept custom fee schedule and exemptions", $feeSettingsErrors === [] && $cleanFees["fee_amount_clearance"] === "75.50" && $cleanFees["fee_free_indigency"] === "1" && $cleanFees["fee_amount_indigency"] === "0.00" && $cleanFees["fee_exemptions"] === "SENIOR|Senior Citizen|Senior Citizen\nPWD|Person with Disability|May Kapansanan");
+[$cleanFeesBad, $feeSettingsErrors] = settings_validate_input(array_merge($settingsInput, ["fee_amount_clearance" => "-5"]));
+check("settings reject invalid fee amount", $feeSettingsErrors !== []);
+[$cleanFeesBad, $feeSettingsErrors] = settings_validate_input(array_merge($settingsInput, ["fee_exemptions" => "bad code|Label"]));
+check("settings reject malformed exemption line", $feeSettingsErrors !== []);
+$feeSchedule = fee_schedule_for($cleanFees, "clearance");
+$feeFreeSchedule = fee_schedule_for($cleanFees, "indigency");
+check("fee schedule reads custom amount and free flag", $feeSchedule["amount"] === "75.50" && $feeSchedule["label"] === "Barangay Clearance Fee" && !$feeSchedule["free"] && $feeFreeSchedule["free"] && $feeFreeSchedule["amount"] === "0.00");
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["fee_amount" => "75.5", "or_number" => " OR-100 "], $cleanFees, "clearance");
+check("fee assignment accepts amount and optional OR", $feeErrors === [] && $feeAssignment["fee_amount"] === "75.50" && $feeAssignment["fee_exempt"] === 0 && $feeAssignment["or_number"] === "OR-100");
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["fee_exempt" => "1", "fee_amount" => "75.50", "exemption_code" => "senior", "or_number" => ""], $cleanFees, "clearance");
+check("fee assignment waives amount to zero with valid code", $feeErrors === [] && $feeAssignment["fee_amount"] === "0.00" && $feeAssignment["fee_exempt"] === 1 && $feeAssignment["exemption_code"] === "SENIOR");
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["fee_exempt" => "1", "exemption_code" => ""], $cleanFees, "clearance");
+check("fee assignment requires exemption code when waived", $feeErrors !== []);
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["fee_exempt" => "1", "exemption_code" => "UNKNOWN"], $cleanFees, "clearance");
+check("fee assignment rejects unknown exemption code", $feeErrors !== []);
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["fee_amount" => "bad"], $cleanFees, "clearance");
+check("fee assignment rejects invalid amount", $feeErrors !== []);
+[$feeAssignment, $feeErrors] = fee_validate_assignment(["or_number" => str_repeat("1", 41)], $cleanFees, "clearance");
+check("fee assignment rejects overlong OR number", $feeErrors !== []);
+[$feeAssignment, $feeErrors] = fee_validate_assignment([], $cleanFees, "clearance");
+check("fee assignment defaults blank amount from schedule", $feeErrors === [] && $feeAssignment["fee_amount"] === "75.50");
+$feeDisplayApproved = fee_request_display(["document_type" => "clearance", "fee_amount" => "75.50", "fee_exempt" => 0, "or_number" => "OR-100"], $cleanFees);
+check("fee display shows amount and OR in log", $feeDisplayApproved["en"] === "Fee: PHP 75.50" && $feeDisplayApproved["log"] === "fee 75.50, OR OR-100");
+$feeDisplayWaived = fee_request_display(["document_type" => "clearance", "fee_amount" => "0.00", "fee_exempt" => 1, "exemption_code" => "SENIOR"], $cleanFees);
+check("fee display shows waived PHP 0.00 and exemption", str_contains($feeDisplayWaived["en"], "Waived (PHP 0.00)") && str_contains($feeDisplayWaived["en"], "Senior Citizen") && str_contains($feeDisplayWaived["en"], "SENIOR"));
+$feeDisplayZero = fee_request_display(["document_type" => "clearance", "fee_amount" => "0.00", "fee_exempt" => 0], $cleanFees);
+check("fee display shows free PHP 0.00 for zero non-exempt", $feeDisplayZero["en"] === "Free (PHP 0.00)" && $feeDisplayZero["fil"] === "Libre (PHP 0.00)");
+$feeDisplayPending = fee_request_display(["document_type" => "clearance"], $cleanFees);
+check("fee display falls back to schedule for pending", str_contains($feeDisplayPending["en"], "PHP 75.50") && str_contains($feeDisplayPending["en"], "assessed on approval"));
+$feeDisplayOldApproved = fee_request_display(["document_type" => "clearance", "status" => "approved"], $cleanFees);
+check("fee display reports missing fee on legacy approved rows", str_contains($feeDisplayOldApproved["en"], "not recorded"));
+check("fee audit summary", fee_audit_summary(["fee_exempt" => 1, "exemption_code" => "PWD", "or_number" => ""]) === "waived (PWD)" && fee_audit_summary(["fee_exempt" => 0, "fee_amount" => "50", "or_number" => "OR-2"]) === "fee 50.00, OR OR-2");
 
 // Document verification helpers (pure, no database needed).
 $codeA = verification_nonce_code();
@@ -303,7 +356,7 @@ $profileSettings = array_merge(barangay_settings_defaults(), [
 ]);
 $profileData = profile_export_data($profileSettings, "2026-12-23T10:00:00+08:00");
 check("profile export envelope", $profileData["format"] === "barangay-portal-profile" && $profileData["version"] === 1 && $profileData["generated_at"] === "2026-12-23T10:00:00+08:00");
-check("profile export includes public settings", $profileData["settings"]["barangay_name"] === "Barangay Masagana" && $profileData["settings"]["watermark_enabled"] === "0");
+check("profile export includes public settings", $profileData["settings"]["barangay_name"] === "Barangay Masagana" && $profileData["settings"]["watermark_enabled"] === "0" && array_key_exists("fee_exemptions", $profileData["settings"]) && array_key_exists("fee_amount_clearance", $profileData["settings"]));
 check(
     "profile export excludes secrets and internal settings",
     !array_key_exists("verification_hmac_key", $profileData["settings"])

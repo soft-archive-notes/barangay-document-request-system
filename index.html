@@ -152,6 +152,11 @@
     body[data-lang="bilingual"] .choice-desc .lbl-fil::before { content: ""; }
     body[data-lang="fil"] .choice-desc .lbl-en { display: none; }
     body[data-lang="fil"] .choice-desc .lbl-fil { display: block; }
+    .choice-fee { display: block; margin-top: 4px; font-size: calc(12px * var(--portal-ts, 1)); font-weight: 700; color: #156936; line-height: 1.3; }
+    .choice-fee:empty { display: none; }
+    .fee-exemption-list { margin: 8px 0 0; padding-left: 20px; font-size: calc(13px * var(--portal-ts, 1)); color: var(--text); }
+    .fee-exemption-list li { margin-bottom: 3px; }
+    .fee-schedule-note { font-size: calc(12.5px * var(--portal-ts, 1)); font-weight: 700; color: var(--accent); min-height: 22px; }
 
     .step-nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
     .step-nav .btn { flex: 1 1 140px; }
@@ -403,6 +408,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Certificate of Indigency</span><span class="lbl-fil" lang="fil">Katibayan ng Indigency</span></span>
                   <span class="choice-desc"><span class="lbl-en">For medical, burial, school, or legal help.</span><span class="lbl-fil" lang="fil">Para sa tulong medikal, libing, paaralan, o legal.</span></span>
+                  <span class="choice-fee" data-fee-for="indigency"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -410,6 +416,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Barangay Clearance</span><span class="lbl-fil" lang="fil">Barangay Clearance</span></span>
                   <span class="choice-desc"><span class="lbl-en">For work, ID, travel, or government transactions.</span><span class="lbl-fil" lang="fil">Para sa trabaho, ID, biyahe, o transaksyon sa gobyerno.</span></span>
+                  <span class="choice-fee" data-fee-for="clearance"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -417,6 +424,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Certificate of Residency</span><span class="lbl-fil" lang="fil">Katibayan ng Paninirahan</span></span>
                   <span class="choice-desc"><span class="lbl-en">Proof that you live in the barangay.</span><span class="lbl-fil" lang="fil">Patunay na nakatira ka sa barangay.</span></span>
+                  <span class="choice-fee" data-fee-for="residency"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -424,6 +432,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Business Clearance</span><span class="lbl-fil" lang="fil">Business Clearance</span></span>
                   <span class="choice-desc"><span class="lbl-en">For business permit or loan application.</span><span class="lbl-fil" lang="fil">Para sa business permit o loan application.</span></span>
+                  <span class="choice-fee" data-fee-for="business"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -431,6 +440,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Certificate of Good Moral Character</span><span class="lbl-fil" lang="fil">Katibayan ng Magandang Asal</span></span>
                   <span class="choice-desc"><span class="lbl-en">For work, school, or travel requirements.</span><span class="lbl-fil" lang="fil">Para sa trabaho, paaralan, o biyahe.</span></span>
+                  <span class="choice-fee" data-fee-for="good_moral"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -438,6 +448,7 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">First-Time Jobseeker Certification</span><span class="lbl-fil" lang="fil">Sertipikasyon para sa Unang Beses na Jobseeker</span></span>
                   <span class="choice-desc"><span class="lbl-en">For first-time jobseekers (RA 11261).</span><span class="lbl-fil" lang="fil">Para sa unang beses na naghahanap ng trabaho (RA 11261).</span></span>
+                  <span class="choice-fee" data-fee-for="jobseeker"></span>
                 </span>
               </label>
               <label class="choice-card">
@@ -445,11 +456,25 @@
                 <span class="choice-body">
                   <span class="choice-title"><span class="lbl-en">Cedula (Certification)</span><span class="lbl-fil" lang="fil">Cedula (Sertipikasyon)</span></span>
                   <span class="choice-desc"><span class="lbl-en">For Community Tax Certificate (Cedula).</span><span class="lbl-fil" lang="fil">Para sa Community Tax Certificate (Cedula).</span></span>
+                  <span class="choice-fee" data-fee-for="cedula"></span>
                 </span>
               </label>
             </div>
             <p class="field-error" id="err-document_type" data-error-for="document_type" role="alert"></p>
           </div>
+
+          <details class="helper-card" id="fees-card" hidden>
+            <summary><span class="lbl-en">Fees &amp; exemptions</span><span class="lbl-fil" lang="fil">Mga bayarin at exemption</span></summary>
+            <div class="helper-list" id="fee-schedule-list" style="grid-template-columns: 1fr;"></div>
+            <div id="fee-exemption-wrap" hidden>
+              <p class="fee-schedule-note" style="margin:12px 0 0;"><span class="lbl-en">Possible fee exemptions (assessed at the barangay office with proof)</span><span class="lbl-fil" lang="fil">Maaaring exemption sa bayarin (tinatasa sa opisina ng barangay kasama ang patunay)</span></p>
+              <ul class="fee-exemption-list" id="fee-exemption-list"></ul>
+            </div>
+            <p class="helper-note bi-block">
+              <span class="lbl-en">No online payment is collected. The fee is confirmed when staff approves your request; waived fees show PHP 0.00. An official receipt (OR) number, if issued, appears on your claim stub and Track Request result.</span>
+              <span class="lbl-fil" lang="fil">Walang online na bayarin. Kukumpirmahin ang bayarin kapag inaprubahan ng staff ang kahilingan; ang waived na bayarin ay PHP 0.00. Kung may official receipt (OR) number, makikita ito sa claim stub at Track Request result.</span>
+            </p>
+          </details>
 
           <div class="field">
             <label for="purpose"><span class="lbl-en">Purpose *</span><span class="lbl-fil" lang="fil">Dahilan *</span></label>
@@ -638,6 +663,7 @@
       <table>
         <tr><th>Name / Pangalan</th><td id="stub-name"></td></tr>
         <tr><th>Document / Dokumento</th><td id="stub-doc"></td></tr>
+        <tr><th>Fee / Bayarin</th><td id="stub-fee"></td></tr>
         <tr><th>Date requested / Petsa</th><td id="stub-date"></td></tr>
         <tr><th>Office status / Estado ng opisina</th><td id="stub-office"></td></tr>
       </table>
@@ -770,13 +796,76 @@
         }[ch]));
       }
 
-      // ---- Public portal info: privacy notice version + processing targets ----
+      // ---- Public portal info: privacy notice version, processing targets, fees ----
+      function feeLine(item, pending) {
+        const money = String(item.amount_display || ("PHP " + Number(item.amount || 0).toFixed(2)));
+        if (item.free) {
+          return tr("Free (PHP 0.00)", "Libre (PHP 0.00)");
+        }
+        if (pending) {
+          return tr("Fee: " + money + " (assessed on approval)", "Bayarin: " + money + " (tinatasa sa approval)");
+        }
+        return tr("Fee: " + money, "Bayarin: " + money);
+      }
+      function feeForType(type) {
+        if (!lastPortalInfo || !Array.isArray(lastPortalInfo.fees)) { return null; }
+        return lastPortalInfo.fees.find(item => String(item.document_type || "") === type) || null;
+      }
       function renderPortalInfo() {
         if (!lastPortalInfo) { return; }
         const version = String(lastPortalInfo.privacy_notice_version || "").trim();
         if (version) {
           document.querySelectorAll(".js-notice-version").forEach(el => { el.textContent = " v" + version; });
         }
+
+        const feeList = lastPortalInfo.fees;
+        const feesCard = document.getElementById("fees-card");
+        const feeScheduleList = document.getElementById("fee-schedule-list");
+        if (feesCard && feeScheduleList && Array.isArray(feeList)) {
+          feeScheduleList.innerHTML = "";
+          document.querySelectorAll("[data-fee-for]").forEach(el => {
+            const item = feeForType(el.getAttribute("data-fee-for"));
+            el.textContent = item ? feeLine(item, false) : "";
+          });
+          feeList.forEach(item => {
+            const type = String(item.document_type || "");
+            if (!DOC_EN[type]) { return; }
+            const row = document.createElement("div");
+            row.className = "helper-btn";
+            row.style.pointerEvents = "none";
+            row.style.borderStyle = "dashed";
+            row.style.background = "#fbfcfd";
+            const body = document.createElement("span");
+            body.className = "choice-body";
+            const title = document.createElement("span");
+            title.className = "choice-title";
+            title.textContent = docLabel(type);
+            const desc = document.createElement("span");
+            desc.className = "choice-desc";
+            const label = String(item.label || "");
+            const feeText = feeLine(item, false);
+            desc.textContent = label ? (label + " — " + feeText) : feeText;
+            body.appendChild(title);
+            body.appendChild(desc);
+            row.appendChild(body);
+            feeScheduleList.appendChild(row);
+          });
+          if (feeScheduleList.children.length) { feesCard.hidden = false; }
+        }
+        const exemptionWrap = document.getElementById("fee-exemption-wrap");
+        const exemptionList = document.getElementById("fee-exemption-list");
+        if (exemptionWrap && exemptionList && Array.isArray(lastPortalInfo.exemptions)) {
+          exemptionList.innerHTML = "";
+          lastPortalInfo.exemptions.forEach(item => {
+            const code = String(item.code || "");
+            if (!code) { return; }
+            const li = document.createElement("li");
+            li.textContent = tr(String(item.en || code), String(item.fil || item.en || code)) + " (" + code + ")";
+            exemptionList.appendChild(li);
+          });
+          exemptionWrap.hidden = exemptionList.children.length === 0;
+        }
+
         const card = document.getElementById("processing-times-card");
         const list = document.getElementById("processing-times-list");
         if (!card || !list || !Array.isArray(lastPortalInfo.processing_targets)) { return; }
@@ -1246,12 +1335,21 @@
         const stubRef = document.getElementById("stub-ref");
         const stubName = document.getElementById("stub-name");
         const stubDoc = document.getElementById("stub-doc");
+        const stubFee = document.getElementById("stub-fee");
         const stubDate = document.getElementById("stub-date");
         const stubOffice = document.getElementById("stub-office");
         const stubQr = document.getElementById("stub-qr");
         if (stubRef) { stubRef.textContent = ref; }
         if (stubName) { stubName.textContent = data.resident_name || ""; }
         if (stubDoc) { stubDoc.textContent = data.document_label || ""; }
+        if (stubFee) {
+          const feeItem = data.document_type ? feeForType(data.document_type) : null;
+          if (feeItem) {
+            stubFee.textContent = feeLine(feeItem, true) + " — " + tr("exemptions may be available at the barangay office", "maaaring may exemption sa opisina ng barangay");
+          } else {
+            stubFee.textContent = tr("Ask staff about the fee and possible exemptions.", "Magtanong sa staff tungkol sa bayarin at posibleng exemption.");
+          }
+        }
         if (stubDate) { stubDate.textContent = data.submitted_date || ""; }
         if (stubOffice) {
           const state = lastOffice && lastOffice.state ? lastOffice.state : "unknown";
@@ -1419,6 +1517,7 @@
               request_number: ref,
               resident_name: name,
               document_label: docLabel(docType),
+              document_type: docType,
               submitted_date: submittedDate,
               processing_target_display: data.processing_target_display || "",
               processing_target_en: data.processing_target_en || "",

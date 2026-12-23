@@ -24,6 +24,18 @@ Last updated: 2026-12-23
 
 - [x] Phase 4 S4 monthly analytics + treasurer CSV on branch `kilo-work-reports` (stacked on Group B, **not pushed/deployed yet**): `config/reports.php` helpers + tests; admin `staff/reports.php` (month picker, KPI cards, source/document/equity sections with <5 suppression, printable A4 report, summary/detail/treasurer CSVs, optional fees/OR block); admin nav link; docs + `docs/TEST_PLAN.md` checks 88–94.
 
+- [x] Phase 4 S6 white-label, backup, daily release log + QR/logo fixes — implemented, committed (`84a0588` + print-fit `fefb862`), pushed, deployed and live-verified; see 2026-12-23 S6 section below.
+- [x] Phase 4 S5 fees/exemptions/OR & release flow — **IMPLEMENTED on `kilo-work`, committed/pushed, NOT YET DEPLOYED** (live DB does not yet have the S5 columns):
+  - [x] `config/fees.php` pure helpers: document keys/names, amount normalization/validation, bilingual exemption parser (`CODE | English | Filipino`, max 30, unique), fee schedule lookup, fee assignment validation (exempt forces `0.00` + valid code; optional OR max 40; blank amount falls back to schedule), bilingual display (assessed/waived/free/legacy not recorded), audit summary.
+  - [x] `config/settings.php`: fee defaults for all 7 document types (label/amount `0.00`/Free flag) + editable default exemption examples; validation/normalization; profile export/import includes fee keys automatically.
+  - [x] `staff/settings.php`: Fees, Exemptions & OR section (per-document label/amount/Free table, exemption reasons textarea, bilingual hints, no-online-payment note).
+  - [x] Additive migration in `schema.sql`, `docs/MIGRATION.md`, `staff/db-upgrade.php`: `fee_amount DECIMAL(10,2) NULL`, `fee_exempt TINYINT(1) DEFAULT 0`, `exemption_code VARCHAR(40) DEFAULT ''`, `or_number VARCHAR(40) DEFAULT ''`, `released_at DATETIME NULL`, `released_by VARCHAR(50) DEFAULT ''`, `idx_requests_or_number` index.
+  - [x] `staff/dashboard.php`: schema-aware `$hasFees`/`$hasReleased`; pending approval form auto-filled fee, exemption selector (auto-checks waiver), optional OR, optional "released now"; approved card collapsible Release/fee & OR editor + mark released; duplicate-OR warning listing other request refs (saves, not blocked); audit logs fee/waiver/OR/release changes; request CSV includes fee/OR/release columns when schema exists.
+  - [x] Public: `api/portal-info.php` exposes fees + exemptions; `index.html` renders collapsible bilingual Fees & exemptions card, fee lines on document choices, bilingual exemptions list, fee line on printable success stub; no gateway/payment.
+  - [x] `staff/claim-stub.php`, `track.php`, `staff/release-log.php` (waived PHP 0.00 — code), `staff/reports.php` (fees summary + detail CSV + formula-safe date-ranged treasurer reconciliation CSV with confirmation warning) wired.
+  - [x] `tests/unit.php` now 167 checks; `docs/TEST_PLAN.md` adds S5 checks 113–126; lint/diff checks clean.
+  - [ ] Next: user go-ahead to deploy changed files to live `/htdocs` (back up live DB + changed files first), then run Database Upgrade (`UPGRADE`) and live-verify S5 + edge cases; adjust fee schedule/exemptions in Barangay Settings per barangay/treasurer policy.
+
 ## DEPLOYED — LIVE DB MIGRATION PENDING (2026-12-23)
 - [x] Slice 1 (`5205d77`) deployed and verified live: `api/portal-info.php` JSON, privacy version 1.0, dynamic step-1 processing-times card, survey mentions; survey URL blank until configured in Barangay Settings.
 - [x] Group B (`47aa8f5`) + S4 reports (`1a0af34`) merged fast-forward to `kilo-work`, pushed to `origin/kilo-work`, synced to proot clone.
@@ -49,7 +61,7 @@ Last updated: 2026-12-23
 - [ ] Remaining manual visual check: A4 certificate/release-log print and physical phone QR scan (user).
 
 ## Remaining work (see `WORK_BREAKDOWN.md`)
-1. S5 fees/exemptions/OR fields (needs fee schedule + exemption decisions); daily release log already implemented and will show fee/OR columns automatically once schema columns exist.
+1. S5 fees/exemptions/OR: implemented, committed; deploy changed files + run Database Upgrade (`UPGRADE`) + live-verify; set actual fee amounts/exemptions in Barangay Settings (defaults are editable PHP 0.00 examples, not legal advice).
 2. Analytics dashboard (`staff/reports.php`) using `source` — implemented in S4; verify/monitor live.
 3. Polish: white-label profile, backup page, treasurer CSV — DONE (S4 + S6 deployed); restore drill to be run periodically per `docs/BACKUP_RESTORE.md`.
 4. Capstone port (Track 2): accessibility → purpose chips → rejection templates → masked verify → anonymous UX metrics.
@@ -65,7 +77,9 @@ Open decisions needed: retention periods; QR expiry days; fee schedule/exemption
   `privacy_notice_version`, `source`, `verification_code`, `captain_signatory`,
   `captain_signature_file`, `cert_document_hash`, `verification_expires_at`,
   `verification_revoked_at`, `verification_revoked_reason`, plus unique index
-  `uq_requests_verification`
+  `uq_requests_verification`; S5 adds `fee_amount`, `fee_exempt`,
+  `exemption_code`, `or_number`, `released_at`, `released_by`, plus index
+  `idx_requests_or_number` (S5 live migration pending)
 - `logs`: `prev_hash`, `entry_hash`
 - tables: `barangay_settings`, `certificate_edits`, `verification_tombstones`,
   `office_status`, `logs`, `rate_limits`

@@ -167,7 +167,7 @@ parts afterward.
 - [x] S2 + S3 core (Group B migration bundle) implemented on `kilo-work-groupb`
 - [ ] Run Database Upgrade after Group B deploy, then verify live audit chain / retention / QR
 - [x] S4 monthly analytics + treasurer CSV implemented on `kilo-work-reports` (stacked on Group B; no new schema)
-- [ ] S5 fees/OR remains deferred until fee schedule + exemption list are confirmed
+- [x] S5 fees/exemptions/OR implemented on `kilo-work` (configurable Barangay Settings fee table + bilingual exemptions, additive migration, approve/release flow, public fee display, claim stub/Track/release log/reports/treasurer CSV); pending deploy + Database Upgrade
 - [ ] Port proven slices to `capstone-clearance` (Track 2)
 
 ### Course (order to follow)

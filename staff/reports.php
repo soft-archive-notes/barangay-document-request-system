@@ -269,13 +269,19 @@ if ($export === "detail") {
     log_action($pdo, "exported monthly report detail CSV for " . $month . " (" . count($rows) . " rows)");
     csv_send_headers("monthly-report-detail-" . $month . ".csv");
     $out = fopen("php://output", "w");
-    csv_write_row($out, [
+    $detailHeader = [
         "request_number", "created_at", "last_name", "first_name", "middle_name",
         "document_type", "purpose", "details", "sex", "birthdate", "address",
         "status", "source", "remarks", "processed_by", "processed_at",
-    ]);
+    ];
+    if ($hasFee) {
+        $detailHeader = array_merge($detailHeader, [
+            "fee_amount", "fee_exempt", "exemption_code", "or_number", "released_at", "released_by",
+        ]);
+    }
+    csv_write_row($out, $detailHeader);
     foreach ($rows as $row) {
-        csv_write_row($out, [
+        $detailRow = [
             $row["request_number"] ?? "",
             $row["created_at"] ?? "",
             $row["last_name"] ?? "",
@@ -292,7 +298,18 @@ if ($export === "detail") {
             $row["remarks"] ?? "",
             $row["processed_by"] ?? "",
             $row["processed_at"] ?? "",
-        ]);
+        ];
+        if ($hasFee) {
+            $detailRow = array_merge($detailRow, [
+                $row["fee_amount"] ?? "",
+                ((int) ($row["fee_exempt"] ?? 0) === 1 ? "Yes" : "No"),
+                $row["exemption_code"] ?? "",
+                $row["or_number"] ?? "",
+                $row["released_at"] ?? "",
+                $row["released_by"] ?? "",
+            ]);
+        }
+        csv_write_row($out, $detailRow);
     }
     fclose($out);
     exit;

@@ -41,12 +41,19 @@ CREATE TABLE IF NOT EXISTS requests (
     verification_expires_at DATE DEFAULT NULL,
     verification_revoked_at DATETIME DEFAULT NULL,
     verification_revoked_reason VARCHAR(255) NOT NULL DEFAULT '',
+    fee_amount DECIMAL(10,2) DEFAULT NULL,
+    fee_exempt TINYINT(1) NOT NULL DEFAULT 0,
+    exemption_code VARCHAR(40) NOT NULL DEFAULT '',
+    or_number VARCHAR(40) NOT NULL DEFAULT '',
+    released_at DATETIME DEFAULT NULL,
+    released_by VARCHAR(50) NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_requests_number (request_number),
     UNIQUE KEY uq_requests_verification (verification_code),
     KEY idx_requests_status (status),
     KEY idx_requests_type (document_type),
-    KEY idx_requests_created (created_at)
+    KEY idx_requests_created (created_at),
+    KEY idx_requests_or_number (or_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS office_status (

@@ -3,6 +3,7 @@ require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/verification.php";
 require_once __DIR__ . "/../config/processing.php";
+require_once __DIR__ . "/../config/fees.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -50,6 +51,11 @@ $isNew = (string) ($_GET["created"] ?? "") === "1";
 $settings = get_settings($pdo);
 $trackUrl = rtrim(verification_base_url($settings), "/") . "/track.php?ref=" . rawurlencode($ref);
 $targetInfo = processing_target_info($settings, $created, (string) ($r["document_type"] ?? ""), $status);
+$hasFeeCols = array_key_exists("fee_amount", $r);
+$feeDisplay = fee_request_display($r, $settings);
+$orNumber = trim((string) ($r["or_number"] ?? ""));
+$releasedAt = trim((string) ($r["released_at"] ?? ""));
+$releasedBy = trim((string) ($r["released_by"] ?? ""));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -102,8 +108,17 @@ $targetInfo = processing_target_info($settings, $created, (string) ($r["document
     <table>
       <tr><th>Name / Pangalan</th><td><?= h($name) ?></td></tr>
       <tr><th>Document / Dokumento</th><td><?= h($docLabel) ?></td></tr>
+      <?php if ($status !== "rejected" && $feeDisplay["en"] !== "" && ($hasFeeCols || $status === "pending")): ?>
+      <tr><th>Fee / Bayarin</th><td><?= h($feeDisplay["en"] . " / " . $feeDisplay["fil"]) ?></td></tr>
+      <?php endif; ?>
+      <?php if ($orNumber !== ""): ?>
+      <tr><th>OR No. / Blg. ng OR</th><td><?= h($orNumber) ?></td></tr>
+      <?php endif; ?>
       <tr><th>Status / Estado</th><td><?= h($statusLabel) ?></td></tr>
       <tr><th>Date requested / Petsa</th><td><?= h($created) ?></td></tr>
+      <?php if ($releasedAt !== ""): ?>
+      <tr><th>Released / Naibigay</th><td><?= h($releasedAt . ($releasedBy !== "" ? " — " . $releasedBy : "")) ?></td></tr>
+      <?php endif; ?>
       <?php if ($targetInfo["date"] !== ""): ?>
       <tr><th>Target release / Target na paglabas</th><td><?= h($targetInfo["en"] . " (" . $targetInfo["display"] . ") / " . $targetInfo["fil"] . " (" . $targetInfo["display"] . ")") ?></td></tr>
       <?php endif; ?>

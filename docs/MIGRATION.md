@@ -1,6 +1,6 @@
 # Database Migration Guide
 
-These changes add account lifecycle fields, request remarks/processing metadata, the barangay settings table, digital certificate verification fields (verification code, signatory snapshot, document fingerprint, expiry/revocation), the request source column, the tamper-evident activity-log hash chain, and minimal verification tombstones for retention cleanups.
+These changes add account lifecycle fields, request remarks/processing metadata, the barangay settings table, digital certificate verification fields (verification code, signatory snapshot, document fingerprint, expiry/revocation), the request source column, fee/exemption/OR/release fields, the tamper-evident activity-log hash chain, and minimal verification tombstones for retention cleanups.
 
 > **Back up the live database first.** In InfinityFree/phpMyAdmin, export the current database to a safe location outside `htdocs`. Do not place `.sql` files in the web root (the root `.htaccess` blocks them, but keep backups off the server anyway).
 
@@ -71,6 +71,15 @@ ALTER TABLE requests
   ADD COLUMN verification_revoked_at DATETIME DEFAULT NULL,
   ADD COLUMN verification_revoked_reason VARCHAR(255) NOT NULL DEFAULT '';
 
+ALTER TABLE requests
+  ADD COLUMN fee_amount DECIMAL(10,2) DEFAULT NULL,
+  ADD COLUMN fee_exempt TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN exemption_code VARCHAR(40) NOT NULL DEFAULT '',
+  ADD COLUMN or_number VARCHAR(40) NOT NULL DEFAULT '',
+  ADD COLUMN released_at DATETIME DEFAULT NULL,
+  ADD COLUMN released_by VARCHAR(50) NOT NULL DEFAULT '',
+  ADD KEY idx_requests_or_number (or_number);
+
 ALTER TABLE logs
   ADD COLUMN prev_hash CHAR(64) NOT NULL DEFAULT '',
   ADD COLUMN entry_hash CHAR(64) NOT NULL DEFAULT '';
@@ -123,13 +132,13 @@ DESCRIBE barangay_settings;
 SELECT id, username, role, status, session_version, must_change_password FROM staff;
 ```
 
-All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`; existing rows default to `source = 'online'` and empty revocation fields. New submissions from the staff walk-in form record `source = 'walk_in'`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately. Existing requests should show `consent_given_at = NULL` and empty `privacy_notice_version`; new submissions record the consent timestamp and notice version (`1.0`). Existing activity log rows have empty `prev_hash`/`entry_hash` and are reported as a legacy prefix; the next logged action starts the hash chain.
+All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`; existing rows default to `source = 'online'`, empty revocation fields, `fee_amount = NULL` until updated, `fee_exempt = 0`, and empty `exemption_code`/`or_number`/`released_at`/`released_by`. New submissions from the staff walk-in form record `source = 'walk_in'`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately. Existing requests should show `consent_given_at = NULL` and empty `privacy_notice_version`; new submissions record the consent timestamp and notice version (`1.0`). Existing activity log rows have empty `prev_hash`/`entry_hash` and are reported as a legacy prefix; the next logged action starts the hash chain.
 
 Confirm the new columns, indexes, and tables with:
 
 ```sql
 DESCRIBE requests;
-SHOW INDEX FROM requests WHERE Key_name = 'uq_requests_verification';
+SHOW INDEX FROM requests WHERE Key_name IN ('uq_requests_verification', 'idx_requests_or_number');
 DESCRIBE logs;
 DESCRIBE certificate_edits;
 DESCRIBE verification_tombstones;
@@ -140,9 +149,10 @@ DESCRIBE verification_tombstones;
 1. Log in as admin and open **Staff & Settings → Barangay Settings**.
 2. Set **Official site URL** to the final HTTPS address (for example `https://your-site.infinityfreeapp.com`). The certificate QR code uses this URL; changing domains later would break previously printed QR codes.
 3. Optionally upload the Punong Barangay signature image (PNG/JPG/WebP, 512 KB max) and save. Existing certificates keep the signature image they were issued with; replacing or removing the current signature does not change already-issued certificates.
-4. Optionally set **QR validity (days)** and the retention windows under **Retention & QR Validity** (0 = never expires / keep forever). The QR signing key is generated automatically by the server and is preserved when settings are saved; do not reset it after certificates are printed.
-5. Open the certificate for an approved request and scan the QR with a phone: the verification page should show **Valid certificate** (or Expired/Revoked/Replaced), document type, masked holder name, issue date, expiry date, and a short fingerprint matching the certificate. The page intentionally hides the full name, purpose, address, birthdate, and contact details.
-6. Admin-only: open **Activity Log** to confirm the audit chain shows **intact** and displays the chain head hash; **Data Retention** previews and runs purges only after typing `PURGE` (keep a database backup first).
+4. Under **Fees, Exemptions & OR**, enter the barangay's own per-document fee label, amount, and Free flag, plus the editable exemption reasons (`CODE | English label | Filipino label`). Defaults are 0.00 and editable sample reasons; nothing is hard-coded. Staff can waive fees with an exemption code, record an optional OR number (duplicates warn but are allowed so one OR can cover several documents), and mark release time. No online payment is collected.
+5. Optionally set **QR validity (days)** and the retention windows under **Retention & QR Validity** (0 = never expires / keep forever). The QR signing key is generated automatically by the server and is preserved when settings are saved; do not reset it after certificates are printed.
+6. Open the certificate for an approved request and scan the QR with a phone: the verification page should show **Valid certificate** (or Expired/Revoked/Replaced), document type, masked holder name, issue date, expiry date, and a short fingerprint matching the certificate. The page intentionally hides the full name, purpose, address, birthdate, and contact details.
+7. Admin-only: open **Activity Log** to confirm the audit chain shows **intact** and displays the chain head hash; **Data Retention** previews and runs purges only after typing `PURGE` (keep a database backup first).
 
 ## 5. Deploy order
 
@@ -155,7 +165,7 @@ DESCRIBE verification_tombstones;
 7. Log in as staff/admin through HTTPS, set the Official site URL/signature, and run the checks in `docs/TEST_PLAN.md`, including scanning a printed/saved certificate QR with a phone.
 8. Remove the uploaded zip from the server.
 
-The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message; certificates render without a QR block; verification requests return the generic not-found page), but existing sessions will not be revocable, forced password change will not work, and certificate QR verification will not be available until the migration is applied.
+The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message; certificates render without a QR block; verification requests return the generic not-found page; fee/OR/release controls show a migration notice and the release log/reports keep their legacy columns), but existing sessions will not be revocable, forced password change will not work, fee/OR/release tracking will be unavailable, and certificate QR verification will not be available until the migration is applied.
 
 ## 6. Rollback notes
 

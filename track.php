@@ -9,6 +9,7 @@ require_once __DIR__ . "/config/office.php";
 require_once __DIR__ . "/config/schema.php";
 require_once __DIR__ . "/config/settings.php";
 require_once __DIR__ . "/config/processing.php";
+require_once __DIR__ . "/config/fees.php";
 
 function track_h(?string $s): string {
     return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
@@ -50,7 +51,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             try {
                 $columns = db_table_columns($pdo, "requests");
                 $fields = ["request_number", "last_name", "document_type", "status", "created_at"];
-                foreach (["remarks", "processed_at"] as $col) {
+                foreach ([
+                    "remarks", "processed_at",
+                    "fee_amount", "fee_exempt", "exemption_code", "or_number",
+                    "released_at", "released_by",
+                ] as $col) {
                     if (in_array($col, $columns, true)) {
                         $fields[] = $col;
                     }
@@ -108,7 +113,12 @@ $docPair = $result ? ($docLabels[$result["document_type"] ?? ""] ?? ["Barangay D
 
 $targetInfo = null;
 $surveyUrl = "";
+$feeDisplay = null;
+$trackOr = "";
+$trackReleased = "";
+$trackReleasedBy = "";
 if ($result) {
+    $trackSettings = [];
     try {
         $trackSettings = get_settings($pdo);
         $targetInfo = processing_target_info(
@@ -121,6 +131,10 @@ if ($result) {
     } catch (Throwable $e) {
         error_log("Track settings failed: " . $e->getMessage());
     }
+    $feeDisplay = fee_request_display($result, $trackSettings);
+    $trackOr = trim((string) ($result["or_number"] ?? ""));
+    $trackReleased = trim((string) ($result["released_at"] ?? ""));
+    $trackReleasedBy = trim((string) ($result["released_by"] ?? ""));
 }
 ?>
 <!DOCTYPE html>
@@ -330,6 +344,28 @@ if ($result) {
       <span class="lbl-en"><?= track_h($statusInfo[1]) ?></span>
       <span class="lbl-fil" lang="fil"><?= track_h($statusInfo[3]) ?></span>
     </div>
+
+    <?php if ($status !== "rejected" && $feeDisplay !== null && $feeDisplay["en"] !== ""
+        && (array_key_exists("fee_amount", $result) || $status === "pending")): ?>
+      <div class="meta bi-block fee-line" style="margin-top:10px;">
+        <span class="lbl-en"><strong><?= track_h($feeDisplay["en"]) ?></strong></span>
+        <span class="lbl-fil" lang="fil"><strong><?= track_h($feeDisplay["fil"]) ?></strong></span>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($trackOr !== ""): ?>
+      <div class="meta bi-block">
+        <span class="lbl-en"><strong>OR No.:</strong> <?= track_h($trackOr) ?></span>
+        <span class="lbl-fil" lang="fil"><strong>Blg. ng OR:</strong> <?= track_h($trackOr) ?></span>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($trackReleased !== ""): ?>
+      <div class="meta bi-block">
+        <span class="lbl-en"><strong>Released:</strong> <?= track_h($trackReleased . ($trackReleasedBy !== "" ? " by " . $trackReleasedBy : "")) ?></span>
+        <span class="lbl-fil" lang="fil"><strong>Naibigay:</strong> <?= track_h($trackReleased . ($trackReleasedBy !== "" ? " ni " . $trackReleasedBy : "")) ?></span>
+      </div>
+    <?php endif; ?>
 
     <?php if (trim((string) ($result["remarks"] ?? "")) !== ""): ?>
       <div class="remarks">
