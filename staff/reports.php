@@ -377,10 +377,16 @@ page_top("Monthly Report");
   .kpi .kpi-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
   .kpi .kpi-value { font-size: 1.35rem; font-weight: 800; color: var(--accent); margin-top: 4px; }
   .kpi .kpi-sub { font-size: 0.76rem; color: var(--label); margin-top: 2px; }
-  .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; table-layout: auto; }
   .data-table th { text-align: left; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--label); border-bottom: 1px solid var(--line); padding: 6px 8px; }
-  .data-table td { padding: 8px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
-  .data-table td.num, .data-table th.num { text-align: right; white-space: nowrap; }
+  .data-table td { padding: 8px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; overflow-wrap: anywhere; }
+  .data-table td.num, .data-table th.num { text-align: right; white-space: normal; }
+  .data-table td.num { font-variant-numeric: tabular-nums; }
+  @media (max-width: 600px) {
+    .data-table { font-size: 0.82rem; }
+    .data-table th, .data-table td { padding: 6px 5px; }
+    .data-table th { font-size: 0.68rem; letter-spacing: 0.02em; }
+  }
   .report-note { font-size: 0.8rem; color: var(--label); margin: 8px 0 0; }
   .export-box { display: grid; gap: 10px; }
   .export-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
