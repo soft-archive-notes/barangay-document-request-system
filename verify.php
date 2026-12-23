@@ -238,7 +238,7 @@ $label = $stateLabels[$state] ?? $stateLabels["valid"];
   </div>
 
   <div class="capstone-notice">
-    <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data.
+    <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.
   </div>
 
   <?php if ($tooMany): ?>

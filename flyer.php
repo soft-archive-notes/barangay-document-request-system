@@ -107,7 +107,7 @@ $trackUrl = rtrim($baseUrl, "/") . "/track.php";
   </div>
 
   <div class="footer">
-    <span>Student capstone project. Not an official government website. Demo only: use sample data.</span>
+    <span>Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
     <span>Barangay Service Portal</span>
   </div>
 </div>

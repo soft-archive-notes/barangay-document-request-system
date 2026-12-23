@@ -40,18 +40,23 @@ function pn_h(?string $s): string {
   .back:hover { text-decoration: underline; }
   .small { font-size: 13px; color: var(--muted); }
   .version { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .capstone-notice { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: #fff6e0; color: #8a5300; border: 1px solid #f2d18b; font-size: 14px; font-weight: 600; text-align: center; }
 </style>
 </head>
 <body>
 <div class="container">
   <a class="back" href="index.html">&larr; Back to request form</a>
 
+  <div class="capstone-notice">
+    <strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.
+  </div>
+
   <section class="card">
     <h1>Privacy Notice</h1>
     <p class="version">Version: <?= pn_h($noticeVersion) ?><?= $noticeEffective !== "" ? " &middot; Effective: " . pn_h($noticeEffective) : "" ?> &middot; Data Privacy Act of 2012 (Republic Act No. 10173)</p>
 
     <h2>1. Who we are</h2>
-    <p>This portal is a student capstone project for a barangay document request system. It is not an official government website.</p>
+    <p>This portal is a student capstone project for a barangay document request system. It is not an official government website. Demo only: use sample data. Do not enter real personal information.</p>
 
     <h2>2. Data we collect</h2>
     <p>When you submit a request, we collect the personal data you provide in the form, including:</p>
