@@ -9,7 +9,7 @@ require_once __DIR__ . "/verification.php";
 
 function certificate_logo(string $file, string $label, string $staffDir): string {
     $path = $staffDir . "/" . $file;
-    if (file_exists($path)) {
+    if (file_exists($path) && @filesize($path) > 0) {
         return '<img class="logo" src="' . h($file) . '" alt="' . h($label) . '">';
     }
     return '<div class="logo empty">' . h($label) . '</div>';
