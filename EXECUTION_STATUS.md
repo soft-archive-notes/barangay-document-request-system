@@ -28,9 +28,10 @@ Last updated: 2026-12-23
 - [x] Slice 1 (`5205d77`) deployed and verified live: `api/portal-info.php` JSON, privacy version 1.0, dynamic step-1 processing-times card, survey mentions; survey URL blank until configured in Barangay Settings.
 - [x] Group B (`47aa8f5`) + S4 reports (`1a0af34`) merged fast-forward to `kilo-work`, pushed to `origin/kilo-work`, synced to proot clone.
 - [x] Deployed `1a0af34` to main `/htdocs` (lftp stalled at 0-byte `staff/dashboard.php`; recovered by stopping stalled lftp and uploading dashboard + remaining files via curl FTP temp+verify+rename retries). All changed remote files match local sizes; live home/privacy/portal-info/login/verify 200, staff pages 302 to login when unauthenticated.
-- [ ] **Run Database Upgrade** (DB already backed up by user): admin → Database Upgrade → type `UPGRADE`; confirm every row reads Applied.
-- [ ] Verify live Group B: audit chain intact in Logs, submit online/walk-in source, test QR verify/expiry/revoke, preview retention counts (keep retention 0 until policy confirmed).
-- [ ] Verify live S4: monthly report totals/suppression/print CSS, summary/detail/treasurer CSV exports logged.
+- [x] **Database Upgrade applied live** (2026-12-23, screenshot): 7 changes applied, 0 missing / 0 blocked / 27 applied; DB backed up first.
+- [x] Live checks (screenshots): admin nav shows Monthly Report/Data Retention/Database Upgrade; retention preview loads; Monthly Report source split active (Online 19, Walk-in 0, Unknown 0); audit chain intact (1 hashed, 78 legacy); `verify.php`/`portal-info.php` load.
+- [x] Monthly Report mobile overflow fixed (`def292d`, deployed): suppressed numeric cells wrap, tables fit phone width without zooming out; confirm after refresh.
+- [ ] Still verify live: actual walk-in request source, signed QR verify/expiry/revoke flow, summary/detail/treasurer CSV downloads logged, print output on A4.
 - [ ] Verify live slice 1 interactions: target release line (weekends/holidays), Track page, survey button after URL set, certificate edit preview + save.
 
 ## Remaining work (see `WORK_BREAKDOWN.md`)
