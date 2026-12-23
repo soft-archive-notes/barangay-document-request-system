@@ -383,3 +383,34 @@ Implemented on `main` branch `kilo-work`; **not deployed yet**. No schema change
 - `php tests/unit.php`: all checks pass, including new tests for privacy settings, survey URL (https required), processing days bounds, workdays/holidays, weekend/holiday skipping, zero-day same-day target, overdue vs approved, bilingual labels.
 - Inline `<script>` blocks in `index.html`: `node --check` OK (2 scripts).
 - Estimated live verification steps after deploy + DB upgrade: submit a request, confirm target date (skip weekend/holiday), check Track page target/overdue line, set a survey URL in settings and confirm both buttons, preview/save a certificate edit.
+
+## Phase 1 capstone safety notices + UI audit (2026-12-23)
+
+- Kilo one-shot task (`c6f973a`) updated public capstone notices to include
+  "Do not enter real personal information." on `index.html`, `track.php`,
+  `verify.php`, `staff/login.php`, `privacy.php` (new visible notice box +
+  section 1), and `flyer.php`; bilingual EN/FIL preserved where present.
+  Added `docs/CAPSTONE_UI_AUDIT.md`.
+- OpenCode review (`02bfd8e`, `7076487`):
+  - Confirmed tracked `staff/seal.png` / `staff/bagong.png` are placeholder
+    graphics, not real seals; live `/htdocs/staff/seal.png` and `bagong.png`
+    were verified as 0 bytes.
+  - Added `@filesize($path) > 0` guard in `config/certificate_render.php`
+    `certificate_logo()` so empty images fall back to text placeholders.
+  - Reconciled the audit doc with findings: real-sounding default barangay
+    identity/contact/motto (`config/settings.php:10-14`), default captain name
+    (`:15`), personal contact name/email in `privacy.php:104-105`,
+    `app_base_url` request-host fallback (`config/settings.php:23`), optional
+    secondary caption wording, no tracked Google verification file, and
+    hardcoded dummy auth hash (not a credential).
+- Kilo's interactive session later committed `4f1d8a6` revising only the audit
+  doc; superseded in the main repo by `7076487`. Proot clone reset to main
+  while preserving its modified `.kilo/kilo.jsonc` and untracked `KILO_TASK.md`.
+- Checks: `php -l` clean on all PHP files; `php tests/unit.php` passes;
+  `git diff --check` clean.
+- NOT deployed yet (pushed to `origin/kilo-work` only). Pending User/Rico
+  decisions: neutralize defaults/live demo data after backup; provide generic
+  privacy contact name/email; confirm `app_base_url`/QR wording; confirm GSC
+  verification; approve deploying the Phase 1 notice/renderer files.
+- Live DB unchanged (19 requests: 18 approved, 1 pending). Retention
+  archive-only mode and S5 fees/OR/exemptions are still not implemented.

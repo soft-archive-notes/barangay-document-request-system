@@ -31,6 +31,7 @@ Last updated: 2026-12-23
 - [x] **Database Upgrade applied live** (2026-12-23, screenshot): 7 changes applied, 0 missing / 0 blocked / 27 applied; DB backed up first.
 - [x] Live checks (screenshots): admin nav shows Monthly Report/Data Retention/Database Upgrade; retention preview loads; Monthly Report source split active (Online 19, Walk-in 0, Unknown 0); audit chain intact (1 hashed, 78 legacy); `verify.php`/`portal-info.php` load.
 - [x] Monthly Report mobile overflow fixed (`def292d`, deployed) and user-confirmed fixed on phone after refresh.
+- [x] Phase 1 capstone notices + UI audit (commits `c6f973a`, `02bfd8e`, `7076487`): public pages now include "Do not enter real personal information"; `certificate_logo()` guards 0-byte seal/logo files; `docs/CAPSTONE_UI_AUDIT.md` lists remaining user decisions (default identity, privacy contact, `app_base_url`, GSC). Not deployed yet.
 - [ ] Still verify live: actual walk-in request source, signed QR verify/expiry/revoke flow, summary/detail/treasurer CSV downloads logged, print output on A4.
 - [ ] Verify live slice 1 interactions: target release line (weekends/holidays), Track page, survey button after URL set, certificate edit preview + save.
 
