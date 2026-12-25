@@ -496,3 +496,40 @@ Audit only; no live files, DB content, or settings changed. Remote listing + dow
 
 ### Awaiting user
 - Go-ahead for P1/P2 fixes (cache headers/versioning, `.kilo` cleanup, low-priority sync/hardening) and decisions/data for office status + holidays and real-vs-demo branding. Deploy only after explicit go-ahead; back up outside repo first; targeted FTP temp+size-verify+atomic-replace; no SMS/payment/capstone changes.
+
+## 2026-12-25 — Cache/versioning + hardening + official holidays + office status (DONE + DEPLOYED)
+
+User approved cache/versioning and low-priority sync/hardening, supplied the official PH holiday scope (rest of 2026 + all of 2027), confirmed office-status notes, and directed that demo placeholders remain clearly marked as demo until real barangay data/artwork is supplied. No official names, contacts, or seal were invented.
+
+### Implemented (commit `339688c` on `kilo-work`)
+- `.htaccess`: `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` + `Pragma: no-cache` + `Expires: 0` for `.html`/`.htm`/`.php`; `Cache-Control: public, max-age=604800` for static CSS/JS/images/fonts; blocks `/.kilo/*` paths.
+- Asset versioning token `20261225` on CSS/JS/QR scripts in `index.html`, `track.php`, `flyer.php`, `staff/claim-stub.php`, and `staff/dashboard.php` (certificate pages retain existing `qrcode.min.js?v=3`).
+- `staff/auth.php` is include-only and returns `404` on direct HTTP access instead of an empty 200.
+- `track.php` adds `X-Robots-Tag: noindex, nofollow` + `<meta name="robots" content="noindex, nofollow">`.
+- New generic `favicon.ico` (placeholder document icon, not a seal) linked from `index.html`; `/favicon.ico` now returns 200 with no 404 noise.
+- `config/settings.php`: `official_ph_holidays_default()` with 21 editable closures from Proclamation No. 1006, s. 2025 (rest of 2026: 2026-12-25, 2026-12-30, 2026-12-31) and Proclamation No. 1427, s. 2026 (all 2027 regular holidays + special non-working days); EDSA 2027-02-25 (special working day) excluded; Eid'l Fitr/Eid'l Adha deliberately omitted because they are proclaimed separately and can be added in Barangay Settings.
+- `staff/settings.php`: holiday textarea expanded to 12 rows with hint explaining the official defaults, EDSA exclusion, Eid editability, and local closures.
+- `tests/unit.php` now 182 checks (added official holiday list/dates/target skipping, cache headers, versioned assets, noindex, auth guard, favicon). `README.md`, `docs/OPERATIONS.md`, `docs/TEST_PLAN.md` updated (checks 127–137).
+- Demo/placeholder branding retained and clearly marked as demo; all 7 documents remain Free (PHP 0.00) and configurable.
+
+### Checks
+- PHP lint clean on all PHP; `php tests/unit.php` all 182 checks pass; `node --check` on vendored JS clean; `git diff --check` clean.
+
+### Backups, deploy, live data
+- Pre-deploy backups outside repo at `~/backups/remediation-live-20261225/` (dirs 700, files 600): live copies of every replaced file + `.kilo/kilo.jsonc` (23 bytes) and gzip DB dump `db/predeploy.sql.gz` (13,639 bytes gzip; 59,808 bytes decompressed; 8 tables). Live `config/database.php` untouched (verified same SHA-256 as audit backup).
+- Deployed 12 files via targeted FTP temp-upload → size verify → atomic replace: `.htaccess`, `config/settings.php`, `index.html`, `track.php`, `flyer.php`, `staff/auth.php`, `staff/claim-stub.php`, `staff/dashboard.php`, `staff/settings.php`, `assets/vendor/README.md`, `config/database.example.php`, `favicon.ico`. All remote sizes/SHA-256 match local; no temp/old leftovers.
+- Live settings: `office_holidays` saved with the 21 official dates through the real Barangay Settings form; fresh GET showed all 21 lines.
+- Live office status: set **Closed** with note `Closed – Christmas Day.` at 2026-12-25 19:37:28 Manila; `/api/office-status.php` confirms status `closed`, exact note, and `updated_at: 2026-12-25 19:37:28`.
+
+### Live verification
+- Headers: `/`, `/index.html`, `/privacy.php`, `/track.php`, `/flyer.php`, `/verify.php`, `/api/office-status.php`, `/api/portal-info.php` send `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` (30-day host default overridden); `/assets/portal.css`, `/assets/portal.js`, `/assets/vendor/qrcode.min.js`, `/assets/vendor/html5-qrcode.min.js`, `/favicon.ico` send `Cache-Control: public, max-age=604800`; `/favicon.ico` 200 `image/x-icon`.
+- Hardening/sync: `/track.php` 200 with noindex header + meta; `/staff/auth.php` 404; stale docs `assets/vendor/README.md` + `config/database.example.php` synced and verified via FTP hash; `/.kilo/kilo.jsonc` unchanged and now returns 403 (live deletion still awaits explicit user OK); `/config/database.php` + `config/database.example.php` 403; unauthenticated staff pages 302 to `login.php`; all public pages/APIs 200 with no PHP errors and demo markers present; free policy still active (all 7 fees `free: true`, amount `0.00`).
+- Audit chain intact: `ok: true`, 111 hashed + 78 legacy rows, head id 214; latest logs show backup download, settings update, office status update, and logout. Temp admin bootstrap and temp audit-check endpoints deleted, session logged out, local token/scripts removed, no temp leftovers.
+- Docs updated with this remediation (HANDOFF, EXECUTION_STATUS, README, OPERATIONS, TEST_PLAN checks 127–137), committed/pushed to `origin/kilo-work`; proot clone synced preserving local-only files.
+
+### Pending / notes
+- **2026-12-26 office status:** the office status is manually updated in `staff/dashboard.php` (no scheduler/cron). On Saturday 2026-12-26 an admin should set **Closed** with note `Closed – Weekend.` (documented in `docs/OPERATIONS.md`). Current live note remains `Closed – Christmas Day.` for Dec 25.
+- **Live `.kilo` deletion:** only `/htdocs/.kilo/kilo.jsonc` (23 bytes) was found; it was listed for approval, left untouched, and is now blocked by `.htaccess` (403). Delete only after explicit user OK; update untracked `deploy.sh` exclusion afterward.
+- `.kilo` in the local repo and proot clone remains untouched (proot local-only files preserved).
+- Demo branding placeholders remain intentionally; supply real barangay profile, contacts, officials, PNG seal/logo, and privacy contact before replacing them.
+- Optional remaining manual visual checks: A4 certificate/reports print and physical phone-camera QR scan.
