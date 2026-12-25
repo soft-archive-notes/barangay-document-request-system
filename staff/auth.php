@@ -1,4 +1,12 @@
 <?php
+// Include-only helper: deny direct HTTP requests instead of returning an empty 200.
+if (realpath((string) ($_SERVER["SCRIPT_FILENAME"] ?? "")) === realpath(__FILE__)) {
+    http_response_code(404);
+    header("Content-Type: text/plain; charset=utf-8");
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    exit("Not found.");
+}
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
     header("Pragma: no-cache");

@@ -12,6 +12,9 @@
 
   # Block Git metadata if it is ever present on the server.
   RewriteRule ^\.git(/|$) - [F,L]
+
+  # Block Kilo/internal metadata if it is ever present on the server.
+  RewriteRule ^\.kilo(/|$) - [F,L]
 </IfModule>
 
 <IfModule mod_autoindex.c>
@@ -39,4 +42,18 @@
   Header always set Cross-Origin-Opener-Policy "same-origin"
   Header always set Cross-Origin-Resource-Policy "same-origin"
   Header always set X-Permitted-Cross-Domain-Policies "none"
+
+  # HTML/PHP entry points must revalidate so deploys and status changes are
+  # visible immediately instead of staying stale in a 30-day browser cache.
+  <FilesMatch "(?i)\.(html?|php)$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+
+  # Static assets are cache-busted with ?v=YYYYMMDD in the pages that load
+  # them; keep their cache short enough to recover from a missed bump.
+  <FilesMatch "(?i)\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
 </IfModule>

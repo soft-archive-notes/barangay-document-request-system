@@ -331,6 +331,46 @@ check("overdue pending request detected", processing_is_overdue($procDefaults, "
 check("approved request is never overdue", !processing_is_overdue($procDefaults, "2020-01-02 09:00:00", "clearance", "approved"));
 check("processing label singular/plural", processing_days_label(1)[0] === "within 1 working day" && processing_days_label(2)[1] === "sa loob ng 2 araw ng trabaho");
 
+// Official Philippine holiday defaults (Proclamation 1006 rest of 2026 + 1427 for 2027).
+$holidayDefaults = official_ph_holidays_default();
+$holidayDates = array_values(array_filter(explode("\n", $holidayDefaults), fn($d) => $d !== ""));
+$holidayDatesValid = true;
+foreach ($holidayDates as $hDate) {
+    $parsed = DateTime::createFromFormat("!Y-m-d", $hDate);
+    if (!$parsed || $parsed->format("Y-m-d") !== $hDate) {
+        $holidayDatesValid = false;
+    }
+}
+check("default holiday list has 21 official dates and no duplicates", count($holidayDates) === 21 && count(array_unique($holidayDates)) === 21 && $holidayDatesValid);
+check(
+    "default holidays include rest of 2026 and 2027 regular/special non-working days",
+    array_slice($holidayDates, 0, 3) === ["2026-12-25", "2026-12-30", "2026-12-31"]
+        && in_array("2027-01-01", $holidayDates, true)
+        && in_array("2027-02-06", $holidayDates, true)
+        && in_array("2027-03-25", $holidayDates, true)
+        && in_array("2027-03-26", $holidayDates, true)
+        && in_array("2027-03-27", $holidayDates, true)
+        && in_array("2027-04-09", $holidayDates, true)
+        && in_array("2027-05-01", $holidayDates, true)
+        && in_array("2027-06-12", $holidayDates, true)
+        && in_array("2027-08-21", $holidayDates, true)
+        && in_array("2027-08-30", $holidayDates, true)
+        && in_array("2027-11-01", $holidayDates, true)
+        && in_array("2027-11-02", $holidayDates, true)
+        && in_array("2027-11-30", $holidayDates, true)
+        && in_array("2027-12-08", $holidayDates, true)
+        && in_array("2027-12-24", $holidayDates, true)
+        && in_array("2027-12-25", $holidayDates, true)
+        && in_array("2027-12-30", $holidayDates, true)
+        && in_array("2027-12-31", $holidayDates, true)
+);
+check("default holidays exclude EDSA special working day", !in_array("2027-02-25", $holidayDates, true));
+$settingsOfficialHolidays = settings_validate_input(array_merge($settingsInput, ["office_holidays" => $holidayDefaults]));
+check("default holiday list validates in settings", $settingsOfficialHolidays[1] === [] && $settingsOfficialHolidays[0]["office_holidays"] === $holidayDefaults);
+check("target date skips 2026 year-end holidays to 2027", processing_target_date($procDefaults, "2026-12-29 09:00:00", "clearance") === "2027-01-04");
+check("target date skips Christmas Eve/Day 2027", processing_target_date($procDefaults, "2027-12-23 09:00:00", "clearance") === "2027-12-27");
+check("target date skips New Year 2027", processing_target_date($procDefaults, "2027-12-31 09:00:00", "clearance") === "2028-01-03");
+
 // Monthly report helpers.
 $decBounds = report_month_bounds("2026-12");
 check("report month bounds valid", $decBounds !== null && $decBounds["start"] === "2026-12-01 00:00:00" && $decBounds["end"] === "2027-01-01 00:00:00" && $decBounds["end_date"] === "2026-12-31" && $decBounds["label"] === "December 2026");
@@ -429,6 +469,21 @@ $logoHtml = certificate_logo("seal.png", "Barangay seal", __DIR__ . "/../staff")
 check("certificate logo URL is cache-busted", str_contains($logoHtml, 'src="seal.png?v=') && str_contains($logoHtml, 'alt="Barangay seal"'));
 $missingLogo = certificate_logo("missing.png", "Barangay <seal>", __DIR__ . "/../staff");
 check("missing certificate logo falls back to escaped label", str_contains($missingLogo, 'class="logo empty"') && str_contains($missingLogo, "Barangay &lt;seal&gt;"));
+
+// Cache headers, asset versioning, and low-priority hardening.
+$htaccess = (string) file_get_contents(__DIR__ . "/../.htaccess");
+check("htaccess revalidates HTML/PHP and caps asset caching", str_contains($htaccess, 'FilesMatch "(?i)\.(html?|php)$"') && str_contains($htaccess, 'Cache-Control "no-store, no-cache, must-revalidate, max-age=0"') && str_contains($htaccess, 'Cache-Control "public, max-age=604800"') && str_contains($htaccess, "RewriteRule ^\\.kilo(/|$) - [F,L]"));
+$indexSource = (string) file_get_contents(__DIR__ . "/../index.html");
+check("homepage loads versioned CSS/JS assets", str_contains($indexSource, "assets/portal.css?v=20261225") && str_contains($indexSource, "assets/portal.js?v=20261225") && str_contains($indexSource, "assets/vendor/qrcode.min.js?v=20261225"));
+$trackSource = (string) file_get_contents(__DIR__ . "/../track.php");
+check("track page loads versioned assets and is noindex", str_contains($trackSource, "assets/portal.css?v=20261225") && str_contains($trackSource, "assets/portal.js?v=20261225") && str_contains($trackSource, '<meta name="robots" content="noindex, nofollow">') && str_contains($trackSource, 'header("X-Robots-Tag: noindex, nofollow")'));
+check("flyer and claim stub load versioned QR script", str_contains((string) file_get_contents(__DIR__ . "/../flyer.php"), "qrcode.min.js?v=20261225") && str_contains((string) file_get_contents(__DIR__ . "/../staff/claim-stub.php"), "qrcode.min.js?v=20261225"));
+check("dashboard scanner loads versioned QR library", str_contains((string) file_get_contents(__DIR__ . "/../staff/dashboard.php"), "html5-qrcode.min.js?v=20261225"));
+$authSource = (string) file_get_contents(__DIR__ . "/../staff/auth.php");
+check("staff auth helper denies direct requests", str_starts_with(ltrim(substr($authSource, 5)), "// Include-only helper") && str_contains($authSource, "SCRIPT_FILENAME") && str_contains($authSource, "http_response_code(404)"));
+$favicon = (string) file_get_contents(__DIR__ . "/../favicon.ico");
+check("root favicon exists and is a valid ICO container", str_starts_with($favicon, "\x00\x00\x01\x00") && str_contains(substr($favicon, 22, 8), "\x89PNG\r\n\x1a\n"));
+check("homepage references favicon", str_contains($indexSource, '<link rel="icon" href="favicon.ico" />'));
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");

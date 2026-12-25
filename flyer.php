@@ -112,7 +112,7 @@ $trackUrl = rtrim($baseUrl, "/") . "/track.php";
   </div>
 </div>
 <button type="button" class="print-btn" onclick="window.print()">Print flyer</button>
-<script src="assets/vendor/qrcode.min.js"></script>
+<script src="assets/vendor/qrcode.min.js?v=20261225"></script>
 <script>
 (function () {
   var box = document.getElementById("flyer-qr");

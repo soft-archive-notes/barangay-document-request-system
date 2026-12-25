@@ -276,9 +276,9 @@ page_top("Barangay Settings");
       </div>
     </div>
     <label style="margin-top:14px;">
-      <span class="field-label">Holiday closures (optional)</span>
-      <textarea name="office_holidays" rows="4" placeholder="2026-12-25&#10;2027-01-01"><?= h($settings["office_holidays"] ?? "") ?></textarea>
-      <span class="hint-text">One date per line in YYYY-MM-DD format. Target dates skip these dates.</span>
+      <span class="field-label">Holiday closures</span>
+      <textarea name="office_holidays" rows="12" placeholder="2026-12-25&#10;2026-12-30&#10;2026-12-31"><?= h($settings["office_holidays"] ?? "") ?></textarea>
+      <span class="hint-text">One date per line in YYYY-MM-DD format. Target dates skip these dates. Defaults cover Philippine regular holidays and special (non-working) days from Dec 25, 2026 through 2027 (Proclamation No. 1006, s. 2025 and Proclamation No. 1427, s. 2026). EDSA Day (Feb 25) is a special working day, so it is not included. Eid'l Fitr and Eid'l Adha are proclaimed separately — add those dates here once announced. Edit freely for local closures.</span>
     </label>
 
     <h2 class="group-title" style="margin-top:22px;">Fees, Exemptions &amp; OR</h2>

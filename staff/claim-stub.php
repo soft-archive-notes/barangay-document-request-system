@@ -134,7 +134,7 @@ $releasedBy = trim((string) ($r["released_by"] ?? ""));
     <p class="note">Keep this paper. If you lose it, ask barangay staff to print another one. / Itago ang papel na ito. Kung mawala, humingi ng tulong sa staff ng barangay para mag-print muli.</p>
   </div>
 </div>
-<script src="../assets/vendor/qrcode.min.js"></script>
+<script src="../assets/vendor/qrcode.min.js?v=20261225"></script>
 <script>
 (function () {
   var box = document.getElementById("stub-qr");

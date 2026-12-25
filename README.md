@@ -76,10 +76,13 @@ DRY_RUN=1 ./deploy.sh
 
 Manual zip deploys must not include a top-level `htdocs/` folder and must be extracted inside `htdocs`. See `docs/OPERATIONS.md`.
 
+HTML and PHP responses are sent with `Cache-Control: no-store` so deployments and office-status changes appear immediately. Static CSS/JS/images are cached for 7 days and loaded with a `?v=YYYYMMDD` query string; bump that token in the pages whenever an asset changes (current release token: `20261225`).
+
 ## Security notes
 
 - Change the database and FTP passwords after any exposure, and keep `config/database.php` and `$HOME/.infinityfree_ftp_pass` at mode `600`.
-- Root `.htaccess` redirects to HTTPS, blocks backup/Git file extensions, and adds security headers (CSP, HSTS, COOP, CORP, nosniff, frame options).
+- Root `.htaccess` redirects to HTTPS, blocks backup/Git/Kilo metadata paths and file extensions, revalidates HTML/PHP, caps static-asset caching, and adds security headers (CSP, HSTS, COOP, CORP, nosniff, frame options).
+- `staff/auth.php` is include-only and returns 404 for direct requests; `track.php` sends noindex/no-store headers; `/favicon.ico` is a generic placeholder icon (no official barangay seal is invented). Demo branding placeholders remain clearly marked as demo until real barangay data and artwork are supplied.
 - Login and submission rate limits trust proxy headers only from Cloudflare's published IP ranges or from proxies listed in the `RL_TRUSTED_PROXIES` environment variable (comma-separated IPs/CIDRs).
 - Passwords use `password_hash`/`password_verify`; new passwords must be at least 10 characters and at most 72 bytes. Unknown usernames are verified against a dummy hash to reduce timing differences.
 - Changing a password, resetting a password, disabling an account, or changing a role increments `session_version`, so existing sessions are rejected on their next request. Role and active status are also re-read from the database on every staff page request.
@@ -97,6 +100,6 @@ Run the local checks before deploying:
 ./tests/run.sh
 ```
 
-The script lints all PHP files, syntax-checks the vendored JavaScript when Node.js is available, and runs unit checks for rate-limit IP handling, office-status normalization, password policy, username validation, settings validation (including HTTPS site URL), CSV formula-injection protection, certificate verification helpers (code format, fingerprint changes, canonical URL, signature filename rules), profile export/import validation and secret exclusion, backup SQL escaping/reminder helpers, release-log date bounds, and certificate logo cache-busting.
+The script lints all PHP files, syntax-checks the vendored JavaScript when Node.js is available, and runs unit checks for rate-limit IP handling, office-status normalization, password policy, username validation, settings validation (including HTTPS site URL and official PH holiday defaults), processing target dates, CSV formula-injection protection, certificate verification helpers (code format, fingerprint changes, canonical URL, signature filename rules), profile export/import validation and secret exclusion, backup SQL escaping/reminder helpers, release-log date bounds, certificate logo cache-busting, cache headers/asset versioning, `staff/auth.php` direct-access guard, `track.php` noindex, and the favicon container.
 
 See **[docs/TEST_PLAN.md](docs/TEST_PLAN.md)** for the manual test cases to run on a staging/local database before going live. See **[docs/OPERATIONS.md](docs/OPERATIONS.md)** for backups, privacy, retention, and incident checklists, plus **[docs/WHITE_LABEL.md](docs/WHITE_LABEL.md)** and **[docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)** for multi-barangay setup and restore drills.

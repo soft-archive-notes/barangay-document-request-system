@@ -1028,7 +1028,7 @@ echo '</section>';
 
 if ($ref === "") {
 ?>
-<script src="../assets/vendor/html5-qrcode.min.js"></script>
+<script src="../assets/vendor/html5-qrcode.min.js?v=20261225"></script>
 <script>
   const button = document.getElementById("scan");
 

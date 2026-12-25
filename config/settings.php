@@ -6,6 +6,44 @@
 require_once __DIR__ . "/schema.php";
 require_once __DIR__ . "/fees.php";
 
+/**
+ * Default holiday closures from official Philippine proclamations.
+ *
+ * Regular holidays and special (non-working) days only:
+ * - Proclamation No. 1006, s. 2025: rest of 2026 (from 2026-12-25 onward)
+ * - Proclamation No. 1427, s. 2026: all of 2027
+ *
+ * EDSA People Power Revolution Anniversary (2027-02-25) is a special (working)
+ * day and is intentionally excluded. Eid'l Fitr and Eid'l Adha are proclaimed
+ * separately each year, so add those dates once announced. Kept as an editable
+ * textarea in Barangay Settings.
+ */
+function official_ph_holidays_default(): string {
+    return implode("\n", [
+        "2026-12-25", // Christmas Day (regular)
+        "2026-12-30", // Rizal Day (regular)
+        "2026-12-31", // Last Day of the Year (special non-working)
+        "2027-01-01", // New Year's Day (regular)
+        "2027-02-06", // Chinese New Year (special non-working)
+        "2027-03-25", // Maundy Thursday (regular)
+        "2027-03-26", // Good Friday (regular)
+        "2027-03-27", // Black Saturday (special non-working)
+        "2027-04-09", // Araw ng Kagitingan (regular)
+        "2027-05-01", // Labor Day (regular)
+        "2027-06-12", // Independence Day (regular)
+        "2027-08-21", // Ninoy Aquino Day (special non-working)
+        "2027-08-30", // National Heroes Day (regular)
+        "2027-11-01", // All Saints' Day (special non-working)
+        "2027-11-02", // All Souls' Day (special non-working)
+        "2027-11-30", // Bonifacio Day (regular)
+        "2027-12-08", // Feast of the Immaculate Conception (special non-working)
+        "2027-12-24", // Christmas Eve (special non-working)
+        "2027-12-25", // Christmas Day (regular)
+        "2027-12-30", // Rizal Day (regular)
+        "2027-12-31", // Last Day of the Year (special non-working)
+    ]);
+}
+
 function barangay_settings_defaults(): array {
     return [
         "barangay_name" => "Barangay Sample",
@@ -66,8 +104,9 @@ function barangay_settings_defaults(): array {
         "fee_exemptions" => "RA11261|First-Time Jobseeker (RA 11261)|Unang Beses na Jobseeker (RA 11261)\nINDIGENT|Indigent resident|Mahirap na residente\nSENIOR|Senior Citizen|Senior Citizen\nPWD|Person with Disability (PWD)|May Kapansanan (PWD)\nOTHER|Other approved exemption|Iba pang aprubadong exemption",
         // Working days: 1 = Monday ... 7 = Sunday.
         "office_workdays" => "1,2,3,4,5",
-        // One YYYY-MM-DD holiday closure per line.
-        "office_holidays" => "",
+        // One YYYY-MM-DD holiday closure per line (official PH holidays,
+        // editable in Barangay Settings; Eid dates added once proclaimed).
+        "office_holidays" => official_ph_holidays_default(),
         // QR verification expiry in days from the issue date (0 = never).
         "verification_valid_days" => "0",
         // Server-side HMAC key for signed QR links (auto-generated; 64 hex).

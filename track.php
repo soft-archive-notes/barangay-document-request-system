@@ -2,6 +2,7 @@
 date_default_timezone_set("Asia/Manila");
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
+header("X-Robots-Tag: noindex, nofollow");
 
 require_once __DIR__ . "/config/database.php";
 require_once __DIR__ . "/config/ratelimit.php";
@@ -142,8 +143,9 @@ if ($result) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>Track a Request — Barangay Document Request</title>
-<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/portal.css?v=20261225">
 <style>
   :root {
     --bg: #f5f7fa; --surface: #fff; --subtle: #f0f3f8; --text: #111827; --muted: #5b6475;
@@ -424,7 +426,7 @@ if ($result) {
   </section>
 </div>
 
-<script src="assets/portal.js"></script>
+<script src="assets/portal.js?v=20261225"></script>
 <script>
 (function () {
   "use strict";

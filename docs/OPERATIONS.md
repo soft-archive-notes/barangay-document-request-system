@@ -18,7 +18,7 @@
    ```bash
    rm -f ~/storage/shared/Download/barangay-deploy.zip
    zip -rq ~/storage/shared/Download/barangay-deploy.zip . \
-     -x '.git/*' '.gitignore' 'deploy.sh' 'config/database.php' 'tests/*' 'docs/*' \
+     -x '.git/*' '.kilo/*' '.gitignore' 'deploy.sh' 'config/database.php' 'tests/*' 'docs/*' \
         'README.md' 'CHANGELOG.md' '.github/*' 'staff/signatures/*' \
         '*.bak' '*.save' '*.sql' '*.zip' '*.log' 'error_log' \
         'staff/seal.png' 'staff/bagong.png'
@@ -30,8 +30,20 @@
 6. Delete the zip from the server.
 7. After logging in as admin, set **Official site URL** to the final HTTPS address before issuing certificates; upload replacement seal/logo images from **Profile & Branding** and optionally the Punong Barangay signature image from **Barangay Settings**.
 8. Test live in incognito over HTTPS: public status, submit request, tracking page, staff login, office status update, QR lookup, approve with remark, certificate print (settings + watermark + reference + larger QR + fingerprint + logos), scan QR on a phone → `verify.php` verified page, tamper/wrong-code generic page, admin add/reset/disable/role, logs filter/export, head digest download, retention preview, CSV export, profile export/import, backup download + restore drill, release log print, logout, timeout.
-9. Confirm sensitive URLs return 403 (`/config/database.php`, `/.git/config`, `*.sql`), and response headers include CSP, HSTS, nosniff, frame options, COOP/CORP.
+9. Confirm sensitive URLs return 403 (`/config/database.php`, `/.git/config`, `/.kilo/*`, `*.sql`), and response headers include CSP, HSTS, nosniff, frame options, COOP/CORP. Confirm HTML/PHP responses send `Cache-Control: no-store...` and `/assets/*` sends `public, max-age=604800`; verify `/favicon.ico` is 200 and `/staff/auth.php` returns 404.
 10. Commit and push local changes with a clear message; keep the working tree clean.
+
+### Caching and asset versions
+
+- `.htaccess` sends `no-store` for HTML/PHP entry points so a new deploy is visible immediately instead of remaining in a 30-day browser cache.
+- Static CSS/JS/images are cached for 7 days and referenced with `?v=YYYYMMDD` (current token `20261225`). Whenever you edit `assets/portal.css`, `assets/portal.js`, or a vendored script, update the `?v=` value in `index.html`, `track.php`, `flyer.php`, `staff/claim-stub.php`, and/or `staff/dashboard.php` (certificate pages already version `qrcode.min.js`).
+- Logo/signature URLs are cache-busted automatically with file mtime + hash; no manual bump needed for those.
+
+### Office status and holiday closures
+
+- The public office status is a manual dashboard setting (`staff/dashboard.php → Barangay Office Availability`) and is not scheduled automatically. Update it when the office opens, closes, or has limited service.
+- On 2026-12-25 set **Closed** with note `Closed – Christmas Day.`; on 2026-12-26 set **Closed** with note `Closed – Weekend.` (Saturday).
+- Holiday closures in **Barangay Settings → Holiday closures** default to the official Philippine regular holidays and special (non-working) days from Dec 25, 2026 through 2027, based on Proclamation No. 1006, s. 2025 and Proclamation No. 1427, s. 2026. EDSA Day (Feb 25) is a special working day and is excluded. Eid'l Fitr and Eid'l Adha are proclaimed separately — add those dates once announced. The list is editable and target release dates skip these dates plus non-working weekdays.
 
 ## Credentials and incident response
 
@@ -62,7 +74,7 @@
 - Session checks: strict mode, cookie-only, 30-minute idle timeout, 12-hour absolute timeout, account status and session version re-checked on every protected request.
 - Passwords: bcrypt via `password_hash`, dummy verification for unknown users, rehash-on-login, strong minimum length, rate-limited login/password-change/tracking/submission.
 - Account safety: last active admin cannot be disabled or demoted; admin cannot disable/reset self from admin page; admin add/reset forces password change.
-- Headers: HTTPS redirect, HSTS, CSP, nosniff, frame options, referrer policy, permissions policy, COOP/CORP.
+- Headers: HTTPS redirect, HSTS, CSP, nosniff, frame options, referrer policy, permissions policy, COOP/CORP, no-store for HTML/PHP, and 7-day cache for versioned static assets. `.kilo` and `.git` metadata paths are denied; `staff/auth.php` returns 404 on direct access; `track.php` and `verify.php` send noindex and no-store.
 - Rate limiting fails open if the database/storage fails (availability over strict blocking) while errors are logged; office status API fails to "Unavailable" rather than falsely "Open".
 - Certificate verification: approved requests receive a 256-bit random verification code (64 hex chars), a Punong Barangay signatory snapshot, and a SHA-256 document fingerprint. New QR links add an HMAC-SHA256 signature using a server-side key generated once and preserved in settings; legacy unsigned QR links remain accepted, while a supplied signature must match. `verification_valid_days` (0 = never) sets `verification_expires_at` when a code is issued/re-issued; admins can revoke a QR code with a required reason from the dashboard; editing an approved certificate rotates the code and marks the old code Replaced. `verify.php` checks the HMAC signature and approved/tombstone record, shows only minimal validity data with masked name, returns a generic not-found page for invalid cases, sends `no-store`/`noindex`/`no-referrer` headers, and is rate-limited to 60 requests per 10 minutes per IP.
 - Audit tamper-evidence: `logs` hash chain with transactional append lock; retention anchor; hash verification and head digest download in `staff/logs.php`/`staff/retention.php`. It detects in-app content changes and broken links, but a database administrator who can rewrite all rows and the anchor could still forge a self-consistent chain; store head digests off-site and restrict DB/admin access for stronger assurance.
