@@ -1,6 +1,6 @@
 # Execution Status — Barangay Document Request System
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## DONE
 - [x] Low-digital-literacy accessibility release implemented, committed (`a4968f2`), pushed, and deployed to the main site.
@@ -148,3 +148,12 @@ Backups before overwrite: `~/backups/phase2-fixes-20261223/` (live `database.php
 - [x] **Deployment checks**: changed live files match local sizes; PHP lint clean; `php tests/unit.php` all checks pass; `git diff --check` clean.
 
 Remaining Phase 2 polish: visually check A4 print output and a physical phone-camera QR scan. No SMS. S5 fees/exemptions/OR, capstone port, and usability testing remain pending decisions/work.
+
+## 2026-12-25 — Live website read-only audit + remediation plan (AWAITING GO-AHEAD)
+
+DONE (read-only; no live files/DB/settings changed; remote listing + live file backups saved mode 600 outside repo at `~/backups/audit-live-20261225/`):
+- [x] Baseline: `kilo-work` clean at `1c7d785`; tracked PHP lint clean; `php tests/unit.php` all pass; `git diff --check` clean; live file inventory (55 files) compared to local; inline JS `node --check` clean.
+- [x] Public audit: home/index/privacy/track/verify/flyer/staff-login/APIs/assets return 200, no PHP errors, links/anchors resolve, free-policy API/UI active, JS/AJAX endpoints behave (submit-request GET 405 JSON), invalid certificate shows generic message, track input escaped, HTTPS 301 after challenge, security headers + cookie flags present.
+- [x] Exposure checks: `/config/database.php`, `/config/settings.php`, `/schema.sql`, directory listings 403; `/.git/config` blocked; unauthenticated staff pages redirect to login; no temp endpoints; live app code matches local except drift noted.
+- [x] Findings recorded in HANDOFF (2026-12-25 section): (1) `index.html`/assets cached 30 days, assets unversioned; (2) `/.kilo/kilo.jsonc` public 200 + deploy.sh lacks `.kilo` exclusion; (3) office status Open with stale 2026-12-23 timestamp on holiday, `office_holidays` default empty (verify/configure); (4) placeholder branding (`Barangay Sample`/`Sample City`/officials/phones/seal/logo) still live — needs user data or confirm demo; (5) low-priority docs drift (`assets/vendor/README.md`, `config/database.example.php`), `/staff/auth.php` empty 200, `track.php` no noindex, favicon 404, images byte-diff but visually identical placeholders.
+- [ ] AWAITING USER: approve P1/P2 fix plan and provide office status/holiday + real-vs-demo branding decisions/data before any live changes.
