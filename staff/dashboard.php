@@ -26,6 +26,10 @@ $hasFees = in_array("fee_amount", $requestCols, true)
 $hasReleased = $hasFees
     && in_array("released_at", $requestCols, true)
     && in_array("released_by", $requestCols, true);
+$hasGuardian = in_array("guardian_name", $requestCols, true)
+    && in_array("guardian_relationship", $requestCols, true)
+    && in_array("guardian_contact", $requestCols, true)
+    && in_array("guardian_consent_at", $requestCols, true);
 
 function dash_or_duplicate_refs(PDO $pdo, string $orNumber, int $excludeId): array {
     $orNumber = trim($orNumber);
@@ -171,6 +175,11 @@ if (($_GET["export"] ?? "") === "csv") {
             "fee_amount", "fee_exempt", "exemption_code", "or_number", "released_at", "released_by",
         ]);
     }
+    if ($hasGuardian) {
+        $exportHeader = array_merge($exportHeader, [
+            "guardian_name", "guardian_relationship", "guardian_contact", "guardian_consent_at",
+        ]);
+    }
     csv_write_row($out, $exportHeader);
     foreach ($rows as $row) {
         $exportRow = [
@@ -198,6 +207,14 @@ if (($_GET["export"] ?? "") === "csv") {
                 $row["or_number"] ?? "",
                 $row["released_at"] ?? "",
                 $row["released_by"] ?? "",
+            ]);
+        }
+        if ($hasGuardian) {
+            $exportRow = array_merge($exportRow, [
+                $row["guardian_name"] ?? "",
+                $row["guardian_relationship"] ?? "",
+                $row["guardian_contact"] ?? "",
+                $row["guardian_consent_at"] ?? "",
             ]);
         }
         csv_write_row($out, $exportRow);
@@ -837,6 +854,20 @@ if (!$requests) {
             <div class="req-name">' . h($name) . '</div>
             <div class="req-meta">' . h($r["address"]) . $personLine . '<br>Purpose: ' . h($purposeLine) . '</div>
             ' . $targetHtml;
+
+        if ($hasGuardian) {
+            $guardianName = trim((string) ($r["guardian_name"] ?? ""));
+            if ($guardianName !== "") {
+                $guardianBits = [$guardianName];
+                $guardianRel = trim((string) ($r["guardian_relationship"] ?? ""));
+                if ($guardianRel !== "") { $guardianBits[] = "(" . $guardianRel . ")"; }
+                $guardianContact = trim((string) ($r["guardian_contact"] ?? ""));
+                if ($guardianContact !== "") { $guardianBits[] = "· " . $guardianContact; }
+                $guardianConsentAt = trim((string) ($r["guardian_consent_at"] ?? ""));
+                if ($guardianConsentAt !== "") { $guardianBits[] = "· consent " . $guardianConsentAt; }
+                echo '<div class="req-meta" style="margin-top:5px; font-size:0.82rem;"><strong>Parent/Guardian:</strong> ' . h(implode(" ", $guardianBits)) . '</div>';
+            }
+        }
 
         $remarks = trim((string) ($r["remarks"] ?? ""));
         $processedBy = trim((string) ($r["processed_by"] ?? ""));

@@ -17,11 +17,24 @@ function request_document_types(): array {
     ];
 }
 
+// Base minimum age per document type. Clearance may be lower (15) when the
+// purpose is first-time jobseeking (RA 11261); see request_min_age().
 function request_min_ages(): array {
     return [
-        "indigency" => 18, "clearance" => 18, "residency" => 18, "business" => 18,
-        "good_moral" => 18, "jobseeker" => 18, "cedula" => 18,
+        "indigency" => 15, "residency" => 15, "good_moral" => 15, "jobseeker" => 15,
+        "clearance" => 18, "business" => 18, "cedula" => 18,
     ];
+}
+
+// Effective minimum age given document type + purpose.
+function request_min_age(string $documentType, string $purpose = ""): int {
+    $base = request_min_ages();
+    $min = $base[$documentType] ?? 18;
+    if ($documentType === "clearance" && $purpose === "Employment") {
+        // First-time jobseeking clearance (RA 11261) allows 15-17 with guardian.
+        $min = min($min, 15);
+    }
+    return $min;
 }
 
 function request_normalize_middle(string $middle): string {
@@ -38,7 +51,7 @@ function request_normalize_middle(string $middle): string {
  */
 function request_validate(array $input, bool $requireConsent = true): array {
     $docs = request_document_types();
-    $minAge = request_min_ages();
+    $minAge = null; // resolved after document_type + purpose known
 
     $data = [
         "first" => trim((string) ($input["first"] ?? "")),
@@ -51,6 +64,10 @@ function request_validate(array $input, bool $requireConsent = true): array {
         "purpose" => trim((string) ($input["purpose"] ?? "")),
         "details" => trim((string) ($input["details"] ?? "")),
         "consent" => !empty($input["consent"]),
+        "guardian_name" => trim((string) ($input["guardian_name"] ?? "")),
+        "guardian_relationship" => trim((string) ($input["guardian_relationship"] ?? "")),
+        "guardian_contact" => trim((string) ($input["guardian_contact"] ?? "")),
+        "guardian_consent" => !empty($input["guardian_consent"]),
     ];
 
     $errors = [];
@@ -62,8 +79,32 @@ function request_validate(array $input, bool $requireConsent = true): array {
     }
     if ($age === null || $age > 120) {
         $errors["birthdate"] = "Please enter a valid birthdate.";
-    } elseif (isset($minAge[$data["document_type"]]) && $age < $minAge[$data["document_type"]]) {
-        $errors["birthdate"] = "You must be at least " . $minAge[$data["document_type"]] . " years old to request this document.";
+    } else {
+        $minAge = request_min_age($data["document_type"], $data["purpose"]);
+        if ($age < $minAge) {
+            $errors["birthdate"] = "You must be at least " . $minAge . " years old to request this document.";
+        }
+        // Guardian details and consent are required for eligible minors (under 18).
+        if ($age < 18 && !isset($errors["birthdate"])) {
+            if ($data["guardian_name"] === "") {
+                $errors["guardian_name"] = "Please enter the parent/guardian's name.";
+            }
+            if ($data["guardian_relationship"] === "") {
+                $errors["guardian_relationship"] = "Please enter the relationship to the applicant.";
+            }
+            if ($data["guardian_contact"] === "") {
+                $errors["guardian_contact"] = "Please enter the parent/guardian's contact number.";
+            }
+            if (!$data["guardian_consent"]) {
+                $errors["guardian_consent"] = "Please confirm that the parent/guardian consents to this request.";
+            }
+        } elseif ($age >= 18) {
+            // Adult applicants do not need guardian data; drop any stray values.
+            $data["guardian_name"] = "";
+            $data["guardian_relationship"] = "";
+            $data["guardian_contact"] = "";
+            $data["guardian_consent"] = false;
+        }
     }
     $data["age"] = $age;
 
@@ -98,7 +139,10 @@ function request_validate(array $input, bool $requireConsent = true): array {
         strlen($data["middle"]) > 100 ||
         strlen($data["last"]) > 100 ||
         strlen($data["address"]) > 255 ||
-        strlen($data["details"]) > 255
+        strlen($data["details"]) > 255 ||
+        strlen($data["guardian_name"]) > 100 ||
+        strlen($data["guardian_relationship"]) > 50 ||
+        strlen($data["guardian_contact"]) > 50
     ) {
         $errors["form"] = "One or more fields are too long.";
     }
@@ -124,8 +168,6 @@ function request_create(PDO $pdo, array $data, string $source = "online"): array
 
     $pdo->beginTransaction();
     try {
-        // Optional columns come from migrations, so include each only when it
-        // exists (rolling deployment safety).
         $cols = [
             "first_name", "middle_name", "last_name", "sex", "birthdate",
             "address", "document_type", "purpose", "details",
@@ -149,6 +191,27 @@ function request_create(PDO $pdo, array $data, string $source = "online"): array
             $cols[] = "source";
             $holders[] = "?";
             $params[] = $source;
+        }
+        $isMinor = isset($data["age"]) && (int) $data["age"] < 18;
+        if ($isMinor) {
+            // Never save a minor's request if the guardian columns are missing;
+            // silently dropping consent data would be worse than an error.
+            foreach (["guardian_name", "guardian_relationship", "guardian_contact", "guardian_consent_at"] as $guardianCol) {
+                if (!db_has_column($pdo, "requests", $guardianCol)) {
+                    throw new RuntimeException("Database upgrade required before saving parent/guardian details.");
+                }
+            }
+            $cols[] = "guardian_name";
+            $holders[] = "?";
+            $params[] = $data["guardian_name"] ?? "";
+            $cols[] = "guardian_relationship";
+            $holders[] = "?";
+            $params[] = $data["guardian_relationship"] ?? "";
+            $cols[] = "guardian_contact";
+            $holders[] = "?";
+            $params[] = $data["guardian_contact"] ?? "";
+            $cols[] = "guardian_consent_at";
+            $holders[] = "NOW()";
         }
         $sql = "INSERT INTO requests (" . implode(", ", $cols) . ") VALUES (" . implode(", ", $holders) . ")";
 

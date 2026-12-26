@@ -67,6 +67,20 @@ function upgrade_steps(): array
          "label" => "Requests: online / walk-in source",
          "sql" => "ALTER TABLE `requests` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'online'"],
 
+        // Parent/guardian details for minor applicants (under 18).
+        ["kind" => "column", "table" => "requests", "name" => "guardian_name",
+         "label" => "Requests: parent/guardian name (minors)",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `guardian_name` VARCHAR(100) NOT NULL DEFAULT ''"],
+        ["kind" => "column", "table" => "requests", "name" => "guardian_relationship",
+         "label" => "Requests: parent/guardian relationship (minors)",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `guardian_relationship` VARCHAR(50) NOT NULL DEFAULT ''"],
+        ["kind" => "column", "table" => "requests", "name" => "guardian_contact",
+         "label" => "Requests: parent/guardian contact number (minors)",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `guardian_contact` VARCHAR(50) NOT NULL DEFAULT ''"],
+        ["kind" => "column", "table" => "requests", "name" => "guardian_consent_at",
+         "label" => "Requests: parent/guardian consent timestamp (minors)",
+         "sql" => "ALTER TABLE `requests` ADD COLUMN `guardian_consent_at` DATETIME DEFAULT NULL"],
+
         // Digital certificate verification.
         ["kind" => "column", "table" => "requests", "name" => "verification_code",
          "label" => "Requests: QR verification code",

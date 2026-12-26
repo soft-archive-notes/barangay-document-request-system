@@ -79,16 +79,14 @@ if ($sex === "Male")        { $sexWord = "male";   $him = "him"; }
 elseif ($sex === "Female")  { $sexWord = "female"; $him = "her"; }
 else                        { $sexWord = "male/female"; $him = "him/her"; }
 
-// Age and birthdate (old requests have none, so they keep "of legal age")
+// Age and birthdate (old requests with no birthdate keep "of legal age").
+// The printed body comes from render_certificate_body(); keep this legacy
+// block consistent so every template prints the actual age for minors.
 $ageText = "of legal age";
 if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
     $bd = new DateTime($r["birthdate"]);
     $age = $bd->diff(new DateTime("today"))->y;
-    if (in_array($type, ["clearance", "good_moral", "jobseeker", "cedula"], true)) {
-        $ageText = "$age years old, born on " . $bd->format("F j, Y");
-    } else {
-        $ageText = "of legal age ($age years old)";
-    }
+    $ageText = "$age years old, born on " . $bd->format("F j, Y");
 }
 
 function blank($v) { return '<span class="blank">' . h($v) . '</span>'; }

@@ -7,6 +7,7 @@ Supported documents: Certificate of Indigency, Barangay Clearance, Certificate o
 ## Features
 
 - Public request form with client and server validation, unique reference numbers, QR codes, and rate limiting.
+- **Minor applicants (15–17) with parent/guardian consent:** applicants must be at least 15. Indigency, Residency, Good Moral, and Jobseeker accept ages 15+; Clearance accepts 15–17 only for first-time jobseeking (`Employment` purpose), otherwise 18+; Business, Cedula, and other Clearance purposes remain 18+. Ages are computed and rules enforced server-side. Eligible minors must provide parent/guardian name, relationship, contact number, and consent (exact bilingual wording); staff confirm consent in person before saving and at pickup. Certificates print the actual age with no guardian line; guardian details are visible only to staff (dashboard/claim stub/admin CSV) and never on the public tracking or verification pages. Younger applicants must file at the barangay hall through a parent/guardian. See `docs/MIGRATION.md` for the additive guardian columns.
 - Public **Track a Request** page (`track.php`) using reference number + last name. It shows only document type, status, dates, and staff remarks.
 - Live office availability (`open`, `limited`, `closed`) updated by staff and shown on the public pages.
 - Staff login with per-username and per-IP rate limits, session hardening, idle and absolute timeouts, plus a **My Account** page for changing your own password.

@@ -24,6 +24,7 @@ $docLabels = [
 $old = [
     "document_type" => "", "purpose" => "", "first" => "", "middle" => "", "last" => "",
     "sex" => "", "birthdate" => "", "address" => "", "details" => "", "consent" => "",
+    "guardian_name" => "", "guardian_relationship" => "", "guardian_contact" => "", "guardian_consent" => "",
 ];
 $errors = [];
 $formError = "";
@@ -41,6 +42,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         "address" => trim((string) ($_POST["address"] ?? "")),
         "details" => trim((string) ($_POST["details"] ?? "")),
         "consent" => !empty($_POST["consent"]) ? "1" : "",
+        "guardian_name" => trim((string) ($_POST["guardian_name"] ?? "")),
+        "guardian_relationship" => trim((string) ($_POST["guardian_relationship"] ?? "")),
+        "guardian_contact" => trim((string) ($_POST["guardian_contact"] ?? "")),
+        "guardian_consent" => !empty($_POST["guardian_consent"]) ? "1" : "",
     ];
     [$data, $errors] = request_validate($_POST, true);
     if (!$errors) {
@@ -84,7 +89,7 @@ page_top("New walk-in request");
 
 <section class="group-card">
   <h2 class="group-title" style="margin-bottom:6px;">New request (walk-in / assisted)</h2>
-  <p class="req-note">Use this form to encode a request for a resident who walked in or needs help. After saving, the printable paper claim stub opens automatically. Read the Privacy Notice to the resident and tick the consent box only if they agree.</p>
+  <p class="req-note">Use this form to encode a request for a resident who walked in or needs help. After saving, the printable paper claim stub opens automatically. Read the Privacy Notice to the resident and tick the consent box only if they agree. For applicants under 18, record the parent/guardian details and confirm their consent in person before saving.</p>
 
   <?php if ($formError !== ""): ?>
     <p class="error"><?= h($formError) ?></p>
@@ -151,14 +156,38 @@ page_top("New walk-in request");
 
     <div class="grid-2">
       <label>
-        <span class="field-label">Birthdate * (must be at least 18)</span>
+        <span class="field-label">Birthdate *</span>
         <input type="date" name="birthdate" required value="<?= h($old["birthdate"]) ?>" aria-invalid="<?= isset($errors["birthdate"]) ? "true" : "false" ?>">
+        <span style="display:block;margin-top:4px;font-size:0.78rem;line-height:1.35;color:var(--muted);">Minimum age: 15 for Indigency, Residency, Good Moral, and Jobseeker; Clearance 15 only for Employment (first-time jobseeking); Business, Cedula, and other Clearance purposes 18+. Under 18 requires parent/guardian details and confirmed consent.</span>
       </label>
       <label>
         <span class="field-label">Purok / Street Address *</span>
         <input type="text" name="address" maxlength="255" required value="<?= h($old["address"]) ?>" aria-invalid="<?= isset($errors["address"]) ? "true" : "false" ?>">
       </label>
     </div>
+
+    <div class="grid-2">
+      <label>
+        <span class="field-label">Parent/Guardian name * (required if under 18)</span>
+        <input type="text" name="guardian_name" maxlength="100" value="<?= h($old["guardian_name"] ?? "") ?>" aria-invalid="<?= isset($errors["guardian_name"]) ? "true" : "false" ?>">
+      </label>
+      <label>
+        <span class="field-label">Relationship *</span>
+        <input type="text" name="guardian_relationship" maxlength="50" value="<?= h($old["guardian_relationship"] ?? "") ?>" aria-invalid="<?= isset($errors["guardian_relationship"]) ? "true" : "false" ?>">
+      </label>
+    </div>
+    <div class="grid-2">
+      <label>
+        <span class="field-label">Guardian contact number *</span>
+        <input type="text" name="guardian_contact" maxlength="50" inputmode="tel" value="<?= h($old["guardian_contact"] ?? "") ?>" aria-invalid="<?= isset($errors["guardian_contact"]) ? "true" : "false" ?>">
+      </label>
+    </div>
+
+    <label class="check-row" for="guardian_consent">
+      <input type="checkbox" id="guardian_consent" name="guardian_consent" value="1" <?= $old["guardian_consent"] === "1" ? "checked" : "" ?>>
+      <span>Parent/guardian consent confirmed in person (required if applicant is under 18). *</span>
+    </label>
+    <p class="warn-text">For minors, staff must confirm the parent/guardian's consent in person before saving and re-confirm at pickup. A checkbox alone does not prove consent; this is a documented limitation.</p>
 
     <label>
       <span class="field-label">Additional Details (optional, required for Business / Other)</span>

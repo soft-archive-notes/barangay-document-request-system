@@ -74,11 +74,7 @@ function render_certificate_body(array $r, array $settings, string $staffDir): s
     if (!empty($r["birthdate"]) && $r["birthdate"] !== "0000-00-00") {
         $bd = new DateTime($r["birthdate"]);
         $age = $bd->diff(new DateTime("today"))->y;
-        if (in_array($type, ["clearance", "good_moral", "jobseeker", "cedula"], true)) {
-            $ageText = "$age years old, born on " . $bd->format("F j, Y");
-        } else {
-            $ageText = "of legal age ($age years old)";
-        }
+        $ageText = "$age years old, born on " . $bd->format("F j, Y");
     }
 
     $who   = "This is to certify that <span class=\"blank\">" . h($name) . "</span>, $ageText, $sexWord, Filipino Citizen";

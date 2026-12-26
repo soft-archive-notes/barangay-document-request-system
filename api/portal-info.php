@@ -9,6 +9,7 @@ require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/processing.php";
 require_once __DIR__ . "/../config/fees.php";
+require_once __DIR__ . "/../config/requests.php";
 
 try {
     $settings = get_settings($pdo);
@@ -41,6 +42,8 @@ try {
         "fees" => $fees,
         "exemptions" => $exemptions,
         "survey_url" => (string) ($settings["survey_url"] ?? ""),
+        "min_ages" => request_min_ages(),
+        "clearance_employment_min_age" => request_min_age("clearance", "Employment"),
     ]);
 } catch (Throwable $e) {
     error_log("Portal info failed: " . $e->getMessage());

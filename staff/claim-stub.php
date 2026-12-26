@@ -56,6 +56,10 @@ $feeDisplay = fee_request_display($r, $settings);
 $orNumber = trim((string) ($r["or_number"] ?? ""));
 $releasedAt = trim((string) ($r["released_at"] ?? ""));
 $releasedBy = trim((string) ($r["released_by"] ?? ""));
+$guardianName = trim((string) ($r["guardian_name"] ?? ""));
+$guardianRel = trim((string) ($r["guardian_relationship"] ?? ""));
+$guardianContact = trim((string) ($r["guardian_contact"] ?? ""));
+$guardianConsentAt = trim((string) ($r["guardian_consent_at"] ?? ""));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -107,6 +111,9 @@ $releasedBy = trim((string) ($r["released_by"] ?? ""));
     <div class="ref"><?= h($ref) ?></div>
     <table>
       <tr><th>Name / Pangalan</th><td><?= h($name) ?></td></tr>
+      <?php if ($guardianName !== ""): ?>
+      <tr><th>Parent/Guardian / Magulang o Tagapag-alaga</th><td><?= h($guardianName . ($guardianRel !== "" ? " (" . $guardianRel . ")" : "") . ($guardianContact !== "" ? " — " . $guardianContact : "") . ($guardianConsentAt !== "" ? " · consent " . $guardianConsentAt : "")) ?></td></tr>
+      <?php endif; ?>
       <tr><th>Document / Dokumento</th><td><?= h($docLabel) ?></td></tr>
       <?php if ($status !== "rejected" && $feeDisplay["en"] !== "" && ($hasFeeCols || $status === "pending")): ?>
       <tr><th>Fee / Bayarin</th><td><?= h($feeDisplay["en"] . " / " . $feeDisplay["fil"]) ?></td></tr>

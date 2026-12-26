@@ -1,6 +1,6 @@
 # Execution Status — Barangay Document Request System
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## DONE
 - [x] Low-digital-literacy accessibility release implemented, committed (`a4968f2`), pushed, and deployed to the main site.
@@ -86,7 +86,9 @@ Open decisions needed: retention periods; QR expiry days; fee schedule/exemption
 - `requests`: `remarks`, `processed_by`, `processed_at`, `consent_given_at`,
   `privacy_notice_version`, `source`, `verification_code`, `captain_signatory`,
   `captain_signature_file`, `cert_document_hash`, `verification_expires_at`,
-  `verification_revoked_at`, `verification_revoked_reason`, plus unique index
+  `verification_revoked_at`, `verification_revoked_reason`, `guardian_name`,
+  `guardian_relationship`, `guardian_contact`, `guardian_consent_at` (minors;
+  not yet applied live), plus unique index
   `uq_requests_verification`; S5 adds `fee_amount`, `fee_exempt`,
   `exemption_code`, `or_number`, `released_at`, `released_by`, plus index
   `idx_requests_or_number` (S5 live migration applied 2026-12-24)
@@ -169,3 +171,14 @@ DONE (read-only; no live files/DB/settings changed; remote listing + live file b
 - [ ] Pending: on 2026-12-26 admin manually set office status **Closed** with note `Closed – Weekend.` (no scheduler/cron; documented in `docs/OPERATIONS.md`).
 - [ ] Pending explicit user OK to delete live `/htdocs/.kilo/kilo.jsonc` (23 bytes; listed, backed up, left untouched; now 403 via `.htaccess`); then add `.kilo` exclusion to untracked `deploy.sh`.
 - [x] Demo placeholders remain intentionally marked as demo; no official names, contacts, or seal fabricated. Optional visual A4/phone QR checks remain.
+
+## 2026-12-26 — Minor applicants (15–17) with guardian consent (IMPLEMENTED LOCALLY; NOT DEPLOYED/MIGRATED LIVE)
+
+- [x] Picked up Kilo's allow-minors WIP (backed up patch + plan outside repo at `~/backups/kilo-allow-minors-wip-20261226/`, mode 600) and applied to main `kilo-work` excluding `.kilo/kilo.jsonc`; completed implementation per user's clarified rules.
+- [x] Server rules (`config/requests.php`): min age 15; Indigency/Residency/Good Moral/Jobseeker 15+; Clearance 15–17 only for purpose `Employment` (first-time jobseeking), otherwise 18+; Business/Cedula 18+. Age computed server-side. Eligible minors require `guardian_name`, `guardian_relationship`, `guardian_contact`, and `guardian_consent`; adults clear stray guardian data. `request_create()` saves guardian fields + `guardian_consent_at = NOW()` only for minors and fails safely if guardian columns are missing.
+- [x] Public form (`index.html`): dynamic min ages from `api/portal-info.php` (`min_ages`, `clearance_employment_min_age`), guardian section only for eligible minors, bilingual field errors, exact consent wording, review summary, in-person verification/checkbox limitation note.
+- [x] Staff/certificates: `staff/new-request.php` guardian persistence/consent checkbox/hint; `staff/dashboard.php` guardian display + admin CSV columns; `staff/claim-stub.php` guardian display; `config/certificate_render.php` + `staff/certificate.php` print actual age with no guardian line; public Track/Verify unchanged (no guardian exposure).
+- [x] Additive migration + docs: 4 guardian columns in `schema.sql`, `staff/db-upgrade.php`, `docs/MIGRATION.md`; README/OPERATIONS/TEST_PLAN updated (checks 138–148).
+- [x] Tests/checks: all tracked PHP lint clean; `php tests/unit.php` all 203 checks pass; inline JS `node --check` pass; `git diff --check` clean.
+- [ ] Not deployed live yet: live files and DB unchanged for this feature; live `requests` still lacks guardian columns. Next: notify user, back up live DB + replaced files outside repo, upload changed files via targeted temp+size-verify+atomic replace, run Database Upgrade (4 guardian columns), verify live public/staff/certificate flows, then clean up test data and log.
+- [ ] Previous pending ops: manually set 2026-12-26 office status Closed / `Closed – Weekend.`; live `.kilo/kilo.jsonc` deletion awaits explicit user OK.

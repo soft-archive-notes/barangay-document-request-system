@@ -547,8 +547,30 @@
           <div class="field">
             <label for="birthdate"><span class="lbl-en">Birthdate *</span><span class="lbl-fil" lang="fil">Kaarawan *</span></label>
             <input type="date" id="birthdate" name="birthdate" required autocomplete="bday" aria-describedby="age-hint err-birthdate" />
-            <span class="hint" id="age-hint">You must be at least 18 years old.</span>
+            <span class="hint" id="age-hint">Select a document to see the minimum age.</span>
             <p class="field-error" id="err-birthdate" data-error-for="birthdate" role="alert"></p>
+            <div id="guardian-section" hidden style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle);">
+              <p class="bi-block" style="margin:0 0 8px;font-weight:700;"><span class="lbl-en">Parent / Guardian (required if applicant is under 18)</span><span class="lbl-fil" lang="fil">Magulang / Tagapag-alaga (kailangan kung wala pang 18 taong gulang ang aplikante)</span></p>
+              <label for="guardian_name"><span class="lbl-en">Full name *</span><span class="lbl-fil" lang="fil">Buong pangalan *</span></label>
+              <input type="text" id="guardian_name" name="guardian_name" maxlength="100" aria-describedby="err-guardian_name" />
+              <p class="field-error" id="err-guardian_name" data-error-for="guardian_name" role="alert"></p>
+              <label for="guardian_relationship"><span class="lbl-en">Relationship *</span><span class="lbl-fil" lang="fil">Relasyon *</span></label>
+              <input type="text" id="guardian_relationship" name="guardian_relationship" maxlength="50" placeholder="Parent / Guardian" aria-describedby="err-guardian_relationship" />
+              <p class="field-error" id="err-guardian_relationship" data-error-for="guardian_relationship" role="alert"></p>
+              <label for="guardian_contact"><span class="lbl-en">Contact number *</span><span class="lbl-fil" lang="fil">Numero ng telepono *</span></label>
+              <input type="text" id="guardian_contact" name="guardian_contact" maxlength="50" inputmode="tel" aria-describedby="err-guardian_contact" />
+              <p class="field-error" id="err-guardian_contact" data-error-for="guardian_contact" role="alert"></p>
+              <label class="consent-label" for="guardian_consent">
+                <input type="checkbox" id="guardian_consent" name="guardian_consent" value="1" aria-describedby="err-guardian_consent" />
+                <span class="lbl-en">I am the parent/guardian of the applicant and I consent to this request and the use of the information given for processing it.</span>
+                <span class="lbl-fil" lang="fil">Ako ang magulang/tagapag-alaga ng aplikante at pumapayag ako sa kahilingang ito at sa paggamit ng impormasyon para maproseso ito.</span>
+              </label>
+              <p class="field-error" id="err-guardian_consent" data-error-for="guardian_consent" role="alert"></p>
+              <p class="hint bi-block" style="margin-top:8px;">
+                <span class="lbl-en">Staff will confirm guardian consent in person at pickup. A checkbox alone does not prove consent.</span>
+                <span class="lbl-fil" lang="fil">Kukumpirmahin ng staff sa personal na pagkikita ang pahintulot ng magulang/tagapag-alaga sa pagkuha. Ang checkbox lamang ay hindi patunay ng pahintulot.</span>
+              </p>
+            </div>
           </div>
 
           <div class="field">
@@ -739,7 +761,16 @@
         jobseeker: "First-Time Jobseeker Certification",
         cedula: "Cedula (Certification)"
       };
-      const MIN_AGE = { indigency: 18, clearance: 18, residency: 18, business: 18, good_moral: 18, jobseeker: 18, cedula: 18 };
+      const FALLBACK_MIN_AGES = { indigency: 15, clearance: 18, residency: 15, business: 18, good_moral: 15, jobseeker: 15, cedula: 18 };
+      function minAgeFor(type, purpose) {
+        const ages = (lastPortalInfo && lastPortalInfo.min_ages) || FALLBACK_MIN_AGES;
+        const base = Number(ages[type]) || 18;
+        if (type === "clearance" && purpose === "Employment") {
+          const employmentMin = Number((lastPortalInfo && lastPortalInfo.clearance_employment_min_age) || 15);
+          return Math.min(base, employmentMin);
+        }
+        return base;
+      }
 
       const typeRadios = Array.from(formEl.querySelectorAll('input[name="document_type"]'));
       const sexRadios = Array.from(formEl.querySelectorAll('input[name="sex"]'));
@@ -748,6 +779,11 @@
       const detailsLabel = document.getElementById("details-label");
       const bdEl = document.getElementById("birthdate");
       const ageHint = document.getElementById("age-hint");
+      const guardianSection = document.getElementById("guardian-section");
+      const guardianNameEl = document.getElementById("guardian_name");
+      const guardianRelationshipEl = document.getElementById("guardian_relationship");
+      const guardianContactEl = document.getElementById("guardian_contact");
+      const guardianConsentEl = document.getElementById("guardian_consent");
       const firstEl = document.getElementById("first");
       const middleEl = document.getElementById("middle");
       const lastEl = document.getElementById("last");
@@ -974,9 +1010,16 @@
         return a;
       }
       function updateAgeHint() {
-        const minAge = MIN_AGE[selectedType()] || 18;
+        const type = selectedType();
+        const minAge = minAgeFor(type, purposeEl.value);
         const age = ageOf(bdEl.value);
-        if (!bdEl.value) {
+        const eligibleMinor = (age !== null && age >= 0 && age >= minAge && age < 18);
+        if (guardianSection) {
+          guardianSection.hidden = !eligibleMinor;
+        }
+        if (!type) {
+          ageHint.textContent = tr("Select a document to see the minimum age.", "Pumili ng dokumento para makita ang pinakamababang edad.");
+        } else if (!bdEl.value) {
           ageHint.textContent = tr("You must be at least " + minAge + " years old.", "Dapat hindi bababa sa " + minAge + " taong gulang ka.");
         } else if (age === null || age < 0 || age > 120) {
           ageHint.textContent = tr("Please enter a valid birthdate.", "Pakilagay ang tamang kaarawan.");
@@ -1074,7 +1117,7 @@
       }
       function fieldMessage(field) {
         const type = selectedType();
-        const minAge = MIN_AGE[type] || 18;
+        const minAge = minAgeFor(type, purposeEl.value);
         switch (field) {
           case "document_type": return tr("Please select a document type.", "Pumili ng uri ng dokumento.");
           case "purpose": return tr("Please select a purpose.", "Pumili ng dahilan.");
@@ -1093,6 +1136,10 @@
             if (type === "business") { return tr("Please enter your business name and type.", "Pakilagay ang pangalan at uri ng negosyo."); }
             return tr("Please describe the purpose when you select Other.", "Ilarawan ang dahilan kapag pinili ang Iba pa.");
           }
+          case "guardian_name": return tr("Please enter the parent/guardian's full name.", "Pakilagay ang buong pangalan ng magulang/tagapag-alaga.");
+          case "guardian_relationship": return tr("Please enter the parent/guardian's relationship to the applicant.", "Pakilagay ang relasyon ng magulang/tagapag-alaga sa aplikante.");
+          case "guardian_contact": return tr("Please enter the parent/guardian's contact number.", "Pakilagay ang numero ng telepono ng magulang/tagapag-alaga.");
+          case "guardian_consent": return tr("Please tick the parent/guardian consent box.", "Pakisuri ang kahon ng pahintulot ng magulang/tagapag-alaga.");
           case "consent": return tr("Please tick the consent box before submitting.", "Pakisuri ang kahon ng pahintulot bago isumite.");
           default: return tr("Please check this field.", "Pakitingnan ang field na ito.");
         }
@@ -1111,8 +1158,14 @@
           if (!lastEl.value.trim()) { fail("last"); }
           if (!selectedSex()) { fail("sex"); }
           const age = ageOf(bdEl.value);
-          const minAge = MIN_AGE[selectedType()] || 18;
+          const minAge = minAgeFor(selectedType(), purposeEl.value);
           if (!bdEl.value || age === null || age < 0 || age > 120 || age < minAge) { fail("birthdate"); }
+          if (age !== null && age >= minAge && age < 18) {
+            if (!guardianNameEl.value.trim()) { fail("guardian_name"); }
+            if (!guardianRelationshipEl.value.trim()) { fail("guardian_relationship"); }
+            if (!guardianContactEl.value.trim()) { fail("guardian_contact"); }
+            if (!guardianConsentEl.checked) { fail("guardian_consent"); }
+          }
           if (!addressEl.value.trim()) { fail("address"); }
           const details = detailsEl.value.trim();
           if (selectedType() === "business" && !details) { fail("details"); }
@@ -1166,6 +1219,20 @@
         rows.push([tr("Sex", "Kasarian"), selectedSex() ? tr(selectedSex(), selectedSex() === "Male" ? "Lalaki" : "Babae") : tr("Not selected", "Wala pang napili")]);
         const age = ageOf(bdEl.value);
         rows.push([tr("Birthdate", "Kaarawan"), bdEl.value ? (bdEl.value + (age !== null ? " (" + tr("Age " + age, "Edad " + age) + ")" : "")) : tr("Not entered", "Wala pa")]);
+        const minAge = minAgeFor(selectedType(), purposeEl.value);
+        if (age !== null && age >= minAge && age < 18) {
+          const guardianName = guardianNameEl.value.trim();
+          const guardianRelationship = guardianRelationshipEl.value.trim();
+          const guardianContact = guardianContactEl.value.trim();
+          if (guardianName || guardianRelationship || guardianContact) {
+            const guardianBits = [];
+            if (guardianName) { guardianBits.push(guardianName); }
+            if (guardianRelationship) { guardianBits.push("(" + guardianRelationship + ")"); }
+            if (guardianContact) { guardianBits.push("· " + guardianContact); }
+            rows.push([tr("Parent / Guardian", "Magulang / Tagapag-alaga"), guardianBits.join(" ")]);
+            rows.push([tr("Guardian consent", "Pahintulot ng guardian"), guardianConsentEl.checked ? tr("Confirmed", "Kumpirmado") : tr("Not yet confirmed", "Hindi pa kumpirmado")]);
+          }
+        }
         rows.push([tr("Address", "Tirahan"), addressEl.value.trim() || tr("Not entered", "Wala pa")]);
         if (detailsEl.value.trim()) {
           rows.push([tr("Additional details", "Karagdagang detalye"), detailsEl.value.trim()]);
@@ -1397,6 +1464,7 @@
       }));
       purposeEl.addEventListener("change", function () {
         clearFieldError("purpose");
+        updateAgeHint();
         updateDetailsRequirement();
         renderReview();
       });
@@ -1408,6 +1476,14 @@
         clearFieldError(el.name);
         renderReview();
       }));
+      [guardianNameEl, guardianRelationshipEl, guardianContactEl].forEach(el => el.addEventListener("input", function () {
+        clearFieldError(el.name);
+        renderReview();
+      }));
+      guardianConsentEl.addEventListener("change", function () {
+        clearFieldError("guardian_consent");
+        renderReview();
+      });
       bdEl.addEventListener("input", function () {
         clearFieldError("birthdate");
         updateAgeHint();
@@ -1589,6 +1665,8 @@
           if (data && !data.error) {
             lastPortalInfo = data;
             renderPortalInfo();
+            updateAgeHint();
+            renderReview();
           }
         })
         .catch(() => {});

@@ -1,6 +1,6 @@
 # Database Migration Guide
 
-These changes add account lifecycle fields, request remarks/processing metadata, the barangay settings table, digital certificate verification fields (verification code, signatory snapshot, document fingerprint, expiry/revocation), the request source column, fee/exemption/OR/release fields, the tamper-evident activity-log hash chain, and minimal verification tombstones for retention cleanups.
+These changes add account lifecycle fields, request remarks/processing metadata, the barangay settings table, digital certificate verification fields (verification code, signatory snapshot, document fingerprint, expiry/revocation), the request source column, parent/guardian fields for minor applicants (15–17), fee/exemption/OR/release fields, the tamper-evident activity-log hash chain, and minimal verification tombstones for retention cleanups.
 
 > **Back up the live database first.** In InfinityFree/phpMyAdmin, export the current database to a safe location outside `htdocs`. Do not place `.sql` files in the web root (the root `.htaccess` blocks them, but keep backups off the server anyway).
 
@@ -72,6 +72,12 @@ ALTER TABLE requests
   ADD COLUMN verification_revoked_reason VARCHAR(255) NOT NULL DEFAULT '';
 
 ALTER TABLE requests
+  ADD COLUMN guardian_name VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN guardian_relationship VARCHAR(50) NOT NULL DEFAULT '',
+  ADD COLUMN guardian_contact VARCHAR(50) NOT NULL DEFAULT '',
+  ADD COLUMN guardian_consent_at DATETIME DEFAULT NULL;
+
+ALTER TABLE requests
   ADD COLUMN fee_amount DECIMAL(10,2) DEFAULT NULL,
   ADD COLUMN fee_exempt TINYINT(1) NOT NULL DEFAULT 0,
   ADD COLUMN exemption_code VARCHAR(40) NOT NULL DEFAULT '',
@@ -130,9 +136,11 @@ DESCRIBE staff;
 DESCRIBE requests;
 DESCRIBE barangay_settings;
 SELECT id, username, role, status, session_version, must_change_password FROM staff;
+-- Confirm guardian columns exist:
+SHOW COLUMNS FROM requests LIKE 'guardian_%';
 ```
 
-All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`; existing rows default to `source = 'online'`, empty revocation fields, `fee_amount = NULL` until updated, `fee_exempt = 0`, and empty `exemption_code`/`or_number`/`released_at`/`released_by`. New submissions from the staff walk-in form record `source = 'walk_in'`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately. Existing requests should show `consent_given_at = NULL` and empty `privacy_notice_version`; new submissions record the consent timestamp and notice version (`1.0`). Existing activity log rows have empty `prev_hash`/`entry_hash` and are reported as a legacy prefix; the next logged action starts the hash chain.
+All existing staff should show `status = 'active'`, `session_version = 1`, `must_change_password = 0`. Existing requests should show empty remarks/processed fields, `verification_code = NULL`, empty `captain_signatory`, empty `captain_signature_file`, and `cert_document_hash = NULL`; existing rows default to `source = 'online'`, empty revocation fields, `fee_amount = NULL` until updated, `fee_exempt = 0`, and empty `exemption_code`/`or_number`/`released_at`/`released_by`. New submissions from the staff walk-in form record `source = 'walk_in'`. Existing approved requests get verification fields (including the current signatory/signature snapshot) the first time their certificate is opened after the migration; new approvals get them immediately. Existing requests should show `consent_given_at = NULL` and empty `privacy_notice_version`; new submissions record the consent timestamp and notice version (`1.0`). Existing activity log rows have empty `prev_hash`/`entry_hash` and are reported as a legacy prefix; the next logged action starts the hash chain. Existing requests should show empty `guardian_name`/`guardian_relationship`/`guardian_contact` and `guardian_consent_at = NULL`; new submissions by eligible minor applicants (ages 15–17) record the parent/guardian details and consent timestamp. Minor submissions fail safely with an upgrade error until these columns exist, so run the migration before opening minor applications.
 
 Confirm the new columns, indexes, and tables with:
 
@@ -165,7 +173,7 @@ DESCRIBE verification_tombstones;
 7. Log in as staff/admin through HTTPS, set the Official site URL/signature, and run the checks in `docs/TEST_PLAN.md`, including scanning a printed/saved certificate QR with a phone.
 8. Remove the uploaded zip from the server.
 
-The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message; certificates render without a QR block; verification requests return the generic not-found page; fee/OR/release controls show a migration notice and the release log/reports keep their legacy columns), but existing sessions will not be revocable, forced password change will not work, fee/OR/release tracking will be unavailable, and certificate QR verification will not be available until the migration is applied.
+The code can run briefly on the old schema (settings auto-create; remarks fall back to old behavior; account status/role actions that need new columns show a migration message; certificates render without a QR block; verification requests return the generic not-found page; fee/OR/release controls show a migration notice and the release log/reports keep their legacy columns; adult submissions still work, while minor submissions show an error until the guardian columns are added), but existing sessions will not be revocable, forced password change will not work, fee/OR/release tracking will be unavailable, minor/guardian tracking will fail safely, and certificate QR verification will not be available until the migration is applied.
 
 ## 6. Rollback notes
 

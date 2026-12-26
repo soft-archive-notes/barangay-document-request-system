@@ -318,6 +318,100 @@ check("request validation rejects invalid sex", isset($reqErrors["sex"]));
 [$reqData, $reqErrors] = request_validate(array_merge($validRequest, ["first" => str_repeat("a", 101)]), true);
 check("request validation rejects overlong fields", isset($reqErrors["form"]));
 
+// Minor applicants (15-17) with parent/guardian consent.
+function test_birthdate_for_age(int $years): string {
+    return (new DateTimeImmutable("today"))->modify("-" . $years . " years")->format("Y-m-d");
+}
+$minorAges = request_min_ages();
+check(
+    "request min age matrix matches 15+ and 18+ policy",
+    ($minorAges["indigency"] ?? 0) === 15
+        && ($minorAges["residency"] ?? 0) === 15
+        && ($minorAges["good_moral"] ?? 0) === 15
+        && ($minorAges["jobseeker"] ?? 0) === 15
+        && ($minorAges["clearance"] ?? 0) === 18
+        && ($minorAges["business"] ?? 0) === 18
+        && ($minorAges["cedula"] ?? 0) === 18
+);
+check(
+    "clearance min age is 15 only for first-time jobseeking (Employment)",
+    request_min_age("clearance", "Employment") === 15
+        && request_min_age("clearance", "Travel") === 18
+        && request_min_age("indigency", "School / scholarship") === 15
+        && request_min_age("business", "Business permit") === 18
+);
+$guardianRequest = [
+    "guardian_name" => "Maria Dela Cruz",
+    "guardian_relationship" => "Mother",
+    "guardian_contact" => "09171234567",
+    "guardian_consent" => "1",
+];
+$minorBase = array_merge($validRequest, [
+    "document_type" => "indigency",
+    "purpose" => "School / scholarship",
+    "birthdate" => test_birthdate_for_age(15),
+], $guardianRequest);
+[$reqData, $reqErrors] = request_validate($minorBase, true);
+check(
+    "minor indigency with guardian and consent validates",
+    $reqErrors === []
+        && $reqData["guardian_name"] === "Maria Dela Cruz"
+        && $reqData["guardian_relationship"] === "Mother"
+        && $reqData["guardian_contact"] === "09171234567"
+        && $reqData["guardian_consent"] === true
+);
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+    "guardian_name" => "", "guardian_relationship" => "", "guardian_contact" => "", "guardian_consent" => "",
+]), true);
+check(
+    "minor requires guardian name, relationship, contact, and consent",
+    isset($reqErrors["guardian_name"], $reqErrors["guardian_relationship"], $reqErrors["guardian_contact"], $reqErrors["guardian_consent"])
+);
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, ["guardian_consent" => ""]), true);
+check("minor requires guardian consent", isset($reqErrors["guardian_consent"]) && !isset($reqErrors["guardian_name"]));
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+    "document_type" => "clearance", "purpose" => "Employment",
+]), true);
+check("15-17 clearance for Employment allowed with guardian", $reqErrors === []);
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+    "document_type" => "clearance", "purpose" => "Travel",
+]), true);
+check("15-17 clearance for non-employment purpose rejected", isset($reqErrors["birthdate"]));
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+    "document_type" => "business", "purpose" => "Business permit", "details" => "Sari-sari store",
+]), true);
+check("15-17 business request rejected", isset($reqErrors["birthdate"]));
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+    "document_type" => "cedula", "purpose" => "Government transaction",
+]), true);
+check("15-17 cedula request rejected", isset($reqErrors["birthdate"]));
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, ["birthdate" => test_birthdate_for_age(14)]), true);
+check("14-year-old indigency request rejected", isset($reqErrors["birthdate"]));
+foreach ([
+    ["jobseeker", "Employment"],
+    ["good_moral", "School / scholarship"],
+    ["residency", "School / scholarship"],
+] as [$minorDoc, $minorPurpose]) {
+    [$reqData, $reqErrors] = request_validate(array_merge($minorBase, [
+        "document_type" => $minorDoc, "purpose" => $minorPurpose,
+    ]), true);
+    check("15-year-old $minorDoc request allowed with guardian", $reqErrors === []);
+}
+[$reqData, $reqErrors] = request_validate(array_merge($validRequest, [
+    "document_type" => "business", "purpose" => "Business permit", "details" => "Sari-sari store",
+    "birthdate" => test_birthdate_for_age(18),
+], $guardianRequest), true);
+check(
+    "adult requests ignore stray guardian data",
+    $reqErrors === []
+        && $reqData["guardian_name"] === ""
+        && $reqData["guardian_relationship"] === ""
+        && $reqData["guardian_contact"] === ""
+        && $reqData["guardian_consent"] === false
+);
+[$reqData, $reqErrors] = request_validate(array_merge($minorBase, ["guardian_name" => str_repeat("a", 101)]), true);
+check("minor guardian fields reject overlong values", isset($reqErrors["form"]));
+
 // Citizen's Charter processing-time targets.
 $procDefaults = barangay_settings_defaults();
 check("processing days default per document", processing_days_for($procDefaults, "business") === 2 && processing_days_for($procDefaults, "indigency") === 1);
@@ -469,6 +563,27 @@ $logoHtml = certificate_logo("seal.png", "Barangay seal", __DIR__ . "/../staff")
 check("certificate logo URL is cache-busted", str_contains($logoHtml, 'src="seal.png?v=') && str_contains($logoHtml, 'alt="Barangay seal"'));
 $missingLogo = certificate_logo("missing.png", "Barangay <seal>", __DIR__ . "/../staff");
 check("missing certificate logo falls back to escaped label", str_contains($missingLogo, 'class="logo empty"') && str_contains($missingLogo, "Barangay &lt;seal&gt;"));
+$minorRow = [
+    "first_name" => "Ana", "middle_name" => "", "last_name" => "Dela Cruz",
+    "sex" => "Female", "birthdate" => test_birthdate_for_age(15),
+    "address" => "Purok 1, Barangay Sample, Sample City",
+    "document_type" => "indigency", "purpose" => "School / scholarship", "details" => "",
+    "status" => "approved", "request_number" => "IND-TEST-000001",
+    "processed_at" => "2026-12-26 09:00:00",
+    "guardian_name" => "Maria Dela Cruz", "guardian_relationship" => "Mother",
+    "guardian_contact" => "09171234567", "guardian_consent_at" => "2026-12-26 09:00:00",
+];
+$minorAge = (new DateTime($minorRow["birthdate"]))->diff(new DateTime("today"))->y;
+$minorCertHtml = render_certificate_body($minorRow, $procDefaults, __DIR__ . "/../staff");
+check(
+    "certificate prints actual age for minor indigency",
+    str_contains($minorCertHtml, $minorAge . " years old, born on")
+        && !str_contains($minorCertHtml, "of legal age")
+);
+check(
+    "certificate omits guardian line",
+    !str_contains($minorCertHtml, "Parent/Guardian") && !str_contains($minorCertHtml, "Maria Dela Cruz")
+);
 
 // Cache headers, asset versioning, and low-priority hardening.
 $htaccess = (string) file_get_contents(__DIR__ . "/../.htaccess");
@@ -484,6 +599,33 @@ check("staff auth helper denies direct requests", str_starts_with(ltrim(substr($
 $favicon = (string) file_get_contents(__DIR__ . "/../favicon.ico");
 check("root favicon exists and is a valid ICO container", str_starts_with($favicon, "\x00\x00\x01\x00") && str_contains(substr($favicon, 22, 8), "\x89PNG\r\n\x1a\n"));
 check("homepage references favicon", str_contains($indexSource, '<link rel="icon" href="favicon.ico" />'));
+$newRequestSource = (string) file_get_contents(__DIR__ . "/../staff/new-request.php");
+check(
+    "minor flow: homepage serves guardian section, consent wording, and server min ages",
+    str_contains($indexSource, 'id="guardian-section"')
+        && str_contains($indexSource, 'lastPortalInfo.min_ages')
+        && str_contains($indexSource, "I am the parent/guardian of the applicant and I consent to this request and the use of the information given for processing it.")
+);
+check(
+    "minor flow: staff form captures guardian details and consent",
+    str_contains($newRequestSource, 'name="guardian_name"')
+        && str_contains($newRequestSource, 'name="guardian_relationship"')
+        && str_contains($newRequestSource, 'name="guardian_contact"')
+        && str_contains($newRequestSource, 'name="guardian_consent"')
+);
+$upgradeSource = (string) file_get_contents(__DIR__ . "/../staff/db-upgrade.php");
+check(
+    "minor flow: database upgrade includes guardian columns",
+    str_contains($upgradeSource, '"guardian_name"')
+        && str_contains($upgradeSource, '"guardian_relationship"')
+        && str_contains($upgradeSource, '"guardian_contact"')
+        && str_contains($upgradeSource, '"guardian_consent_at"')
+);
+check(
+    "minor flow: portal info exposes min ages and clearance employment age",
+    str_contains((string) file_get_contents(__DIR__ . "/../api/portal-info.php"), '"min_ages" => request_min_ages()')
+        && str_contains((string) file_get_contents(__DIR__ . "/../api/portal-info.php"), 'request_min_age("clearance", "Employment")')
+);
 
 if ($failures) {
     fwrite(STDERR, count($failures) . " check(s) failed.\n");
