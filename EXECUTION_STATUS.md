@@ -88,7 +88,7 @@ Open decisions needed: retention periods; QR expiry days; fee schedule/exemption
   `captain_signature_file`, `cert_document_hash`, `verification_expires_at`,
   `verification_revoked_at`, `verification_revoked_reason`, `guardian_name`,
   `guardian_relationship`, `guardian_contact`, `guardian_consent_at` (minors;
-  not yet applied live), plus unique index
+  applied live 2026-12-26), plus unique index
   `uq_requests_verification`; S5 adds `fee_amount`, `fee_exempt`,
   `exemption_code`, `or_number`, `released_at`, `released_by`, plus index
   `idx_requests_or_number` (S5 live migration applied 2026-12-24)
@@ -172,7 +172,7 @@ DONE (read-only; no live files/DB/settings changed; remote listing + live file b
 - [ ] Pending explicit user OK to delete live `/htdocs/.kilo/kilo.jsonc` (23 bytes; listed, backed up, left untouched; now 403 via `.htaccess`); then add `.kilo` exclusion to untracked `deploy.sh`.
 - [x] Demo placeholders remain intentionally marked as demo; no official names, contacts, or seal fabricated. Optional visual A4/phone QR checks remain.
 
-## 2026-12-26 — Minor applicants (15–17) with guardian consent (IMPLEMENTED LOCALLY; NOT DEPLOYED/MIGRATED LIVE)
+## 2026-12-26 — Minor applicants (15–17) with guardian consent (DEPLOYED + LIVE-VERIFIED)
 
 - [x] Picked up Kilo's allow-minors WIP (backed up patch + plan outside repo at `~/backups/kilo-allow-minors-wip-20261226/`, mode 600) and applied to main `kilo-work` excluding `.kilo/kilo.jsonc`; completed implementation per user's clarified rules.
 - [x] Server rules (`config/requests.php`): min age 15; Indigency/Residency/Good Moral/Jobseeker 15+; Clearance 15–17 only for purpose `Employment` (first-time jobseeking), otherwise 18+; Business/Cedula 18+. Age computed server-side. Eligible minors require `guardian_name`, `guardian_relationship`, `guardian_contact`, and `guardian_consent`; adults clear stray guardian data. `request_create()` saves guardian fields + `guardian_consent_at = NOW()` only for minors and fails safely if guardian columns are missing.
@@ -180,5 +180,7 @@ DONE (read-only; no live files/DB/settings changed; remote listing + live file b
 - [x] Staff/certificates: `staff/new-request.php` guardian persistence/consent checkbox/hint; `staff/dashboard.php` guardian display + admin CSV columns; `staff/claim-stub.php` guardian display; `config/certificate_render.php` + `staff/certificate.php` print actual age with no guardian line; public Track/Verify unchanged (no guardian exposure).
 - [x] Additive migration + docs: 4 guardian columns in `schema.sql`, `staff/db-upgrade.php`, `docs/MIGRATION.md`; README/OPERATIONS/TEST_PLAN updated (checks 138–148).
 - [x] Tests/checks: all tracked PHP lint clean; `php tests/unit.php` all 203 checks pass; inline JS `node --check` pass; `git diff --check` clean.
-- [ ] Not deployed live yet: live files and DB unchanged for this feature; live `requests` still lacks guardian columns. Next: notify user, back up live DB + replaced files outside repo, upload changed files via targeted temp+size-verify+atomic replace, run Database Upgrade (4 guardian columns), verify live public/staff/certificate flows, then clean up test data and log.
+- [x] **Deployed live 2026-12-26 after user go-ahead**: backups outside repo `~/backups/minors-live-20261226/` (`files/` 10 live files identical to `cd9f24e`; `db/predeploy.sql.gz` 14,014 bytes gzip / 61,197 bytes decompressed, 8 tables; dirs 700/files 600). Database Upgrade applied **4 changes** (`guardian_name`, `guardian_relationship`, `guardian_contact`, `guardian_consent_at`), schema up to date. Deployed 10 files via targeted FTP temp+size+SHA-256+atomic replace; all 10 remote hashes match local; no temp leftovers. Docs/tests remain repo-only per deploy exclusions.
+- [x] **Live verification passed** (38 checks; two initial checker false positives rechecked): portal-info min_ages matrix + clearance Employment 15; homepage guardian section/exact EN+FIL wording/dynamic min ages/limitation note; live server validation matrix (15–17 allowed for indigency/residency/good_moral/jobseeker, clearance Employment only, business/cedula 18+, age 14 rejected, guardian fields+consent required, adult stray guardian cleared); public API rejects missing guardian/clearance Travel/business minor with 422 and accepts valid minor indigency + adult residency; staff dashboard shows guardian data + approve works; claim stub shows guardian pickup details; certificate prints actual age `16 years old, born on December 26, 2010` with no guardian line; staff new-request guardian fields/consent/hint; public pages 200 no PHP errors; sensitive paths still 403.
+- [x] **Cleanup/final check**: temp test requests deleted (`deleted=2`, `remaining=[]`); final audit endpoint reported `test_rows_remaining=0`, `requests_total=20`, audit chain intact (`chain_ok=true`, 117 hashed + 78 legacy, head id 220, broken_id null); temp endpoints deleted and 404; admin logged out; local temp cookies/tokens removed; `.kilo/kilo.jsonc` untouched.
 - [ ] Previous pending ops: manually set 2026-12-26 office status Closed / `Closed – Weekend.`; live `.kilo/kilo.jsonc` deletion awaits explicit user OK.
