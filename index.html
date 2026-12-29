@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barangay Clearance Request — Barangay Service Portal</title>
+  <link rel="stylesheet" href="assets/accessibility.css">
   <style>
     :root {
       --bg: #f5f7fa;
@@ -86,6 +87,10 @@
       width: 100%; border: 1px solid #d5dce7; border-radius: var(--radius-sm);
       padding: 11px 13px; font-size: 15px; font-family: inherit; color: var(--text); background: #ffffff;
     }
+    input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+      border-color: var(--closed-fg);
+      box-shadow: 0 0 0 2px rgba(166, 27, 27, 0.12);
+    }
     textarea { min-height: 84px; resize: vertical; }
     .alert { border-radius: var(--radius-sm); padding: 13px 15px; margin-bottom: 16px; font-size: 14px; display: none; }
     .alert-error { display: block; background: var(--closed-bg); color: var(--closed-fg); font-weight: 600; }
@@ -99,7 +104,13 @@
   .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}.qr-caption{font-size:12.5px;font-weight:600}</style>
 <script src="assets/vendor/qrcode.min.js"></script></head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <div class="container">
+    <div class="accessibility-bar" data-accessibility-controls role="group" aria-label="Accessibility preferences">
+      <span>Text size <span data-text-size-value aria-live="polite">100%</span></span>
+      <button type="button" data-scale="-1" aria-label="Decrease text size">A-</button>
+      <button type="button" data-scale="1" aria-label="Increase text size">A+</button>
+    </div>
     <header class="topbar">
       <span class="brand-tag">Student Capstone Project &bull; Barangay Service (Demo)</span>
       <a class="staff-link" href="staff/login.php">Staff Portal</a>
@@ -110,6 +121,7 @@
       <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
     </div>
 
+    <main id="main-content" tabindex="-1">
     <section class="card hero">
       <span class="card-label">Welcome</span>
       <h1>Barangay Clearance Request</h1>
@@ -232,8 +244,10 @@
       <p>This portal was created to make requesting a Barangay Clearance clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
       <p>We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</p>
     </section>
+    </main>
   </div>
 
+  <script src="assets/accessibility.js" defer></script>
   <script>
     (function () {
       const pillEl = document.getElementById("status-pill");
@@ -243,6 +257,29 @@
       const formEl = document.getElementById("clearance-form");
       const submitBtn = document.getElementById("submit-btn");
       const feedbackEl = document.getElementById("form-feedback");
+
+      function clearInvalidState() {
+        formEl.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+          field.removeAttribute("aria-invalid");
+          if (field.getAttribute("aria-describedby") === "form-feedback") {
+            field.removeAttribute("aria-describedby");
+          }
+        });
+      }
+
+      function showFormError(message, fieldIds = []) {
+        feedbackEl.className = "alert alert-error";
+        feedbackEl.textContent = message;
+        fieldIds.forEach((id) => {
+          const field = document.getElementById(id);
+          if (field) {
+            field.setAttribute("aria-invalid", "true");
+            field.setAttribute("aria-describedby", "form-feedback");
+          }
+        });
+        const firstInvalid = formEl.querySelector('[aria-invalid="true"]');
+        if (firstInvalid) firstInvalid.focus();
+      }
 
       function applyStatusUI(state, noteText) {
         const normalized = String(state || "").toLowerCase();
@@ -334,6 +371,7 @@
 
       formEl.addEventListener("submit", async function (event) {
         event.preventDefault();
+        clearInvalidState();
         feedbackEl.className = "alert";
         feedbackEl.innerHTML = "";
         const fd = new FormData(formEl);
@@ -347,28 +385,30 @@
         const birthdate = String(fd.get("birthdate") || "").trim();
         const age = ageOf(birthdate);
         if (docType !== "clearance") {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "This portal accepts Barangay Clearance requests only.";
+          showFormError("This portal accepts Barangay Clearance requests only.");
           return;
         }
         if (!first || !last || !sex || !birthdate || !address || !purpose) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please fill out your first name, last name, sex, birthdate, address, and purpose.";
+          const missing = [];
+          if (!first) missing.push("first");
+          if (!last) missing.push("last");
+          if (!sex) missing.push("sex");
+          if (!birthdate) missing.push("birthdate");
+          if (!address) missing.push("address");
+          if (!purpose) missing.push("purpose");
+          showFormError("Please fill out your first name, last name, sex, birthdate, address, and purpose.", missing);
           return;
         }
         if (age === null || age < 0 || age > 120) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please enter a valid birthdate.";
+          showFormError("Please enter a valid birthdate.", ["birthdate"]);
           return;
         }
         if (age < MIN_AGE) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "You must be at least " + MIN_AGE + " years old to request a Barangay Clearance.";
+          showFormError("You must be at least " + MIN_AGE + " years old to request a Barangay Clearance.", ["birthdate"]);
           return;
         }
         if (purpose === "Other" && !details) {
-          feedbackEl.className = "alert alert-error";
-          feedbackEl.textContent = "Please describe the purpose when you select Other.";
+          showFormError("Please describe the purpose when you select Other.", ["details"]);
           return;
         }
         submitBtn.disabled = true;
@@ -407,6 +447,23 @@
         } finally {
           submitBtn.disabled = false;
           submitBtn.textContent = originalLabel;
+        }
+      });
+
+      formEl.addEventListener("input", (event) => {
+        if (event.target.matches('[aria-invalid="true"]')) {
+          event.target.removeAttribute("aria-invalid");
+          if (event.target.getAttribute("aria-describedby") === "form-feedback") {
+            event.target.removeAttribute("aria-describedby");
+          }
+        }
+      });
+      formEl.addEventListener("change", (event) => {
+        if (event.target.matches('[aria-invalid="true"]')) {
+          event.target.removeAttribute("aria-invalid");
+          if (event.target.getAttribute("aria-describedby") === "form-feedback") {
+            event.target.removeAttribute("aria-describedby");
+          }
         }
       });
     })();

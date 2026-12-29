@@ -18,6 +18,8 @@ $refInput = mb_substr($refInput, 0, 40);
 $surnameInput = "";
 $error = "";
 $result = null;
+$invalidRef = false;
+$invalidSurname = false;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $refInput = strtoupper(trim((string) ($_POST["ref"] ?? "")));
@@ -31,6 +33,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             || $surnameInput === ""
             || mb_strlen($surnameInput) > 100) {
             $error = "Please enter a valid reference number and the last name used in the request.";
+            $invalidRef = !preg_match('/^CLR-\d{8}-[A-Z0-9]{6}$/', $refInput);
+            $invalidSurname = $surnameInput === "" || mb_strlen($surnameInput) > 100;
         } else {
             try {
                 $columns = db_table_columns($pdo, "requests");
@@ -82,6 +86,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Track a Barangay Clearance Request — Barangay Service Portal</title>
+<link rel="stylesheet" href="assets/accessibility.css">
 <style>
   :root {
     --bg: #f5f7fa; --surface: #fff; --subtle: #f0f3f8; --text: #111827; --muted: #5b6475;
@@ -129,6 +134,12 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
 </head>
 <body>
 <div class="container">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="accessibility-bar" data-accessibility-controls role="group" aria-label="Accessibility preferences">
+    <span>Text size <span data-text-size-value aria-live="polite">100%</span></span>
+    <button type="button" data-scale="-1" aria-label="Decrease text size">A-</button>
+    <button type="button" data-scale="1" aria-label="Increase text size">A+</button>
+  </div>
   <header class="topbar">
     <span class="brand-tag">Barangay Service Portal</span>
     <span style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -137,6 +148,7 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
     </span>
   </header>
 
+  <main id="main-content" tabindex="-1">
   <div class="capstone-notice" role="note">
     <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
     <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
@@ -152,15 +164,15 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
   </section>
 
   <section class="card">
-    <?php if ($error !== ""): ?><div class="alert alert-error" role="alert"><?= track_h($error) ?></div><?php endif; ?>
+    <?php if ($error !== ""): ?><div class="alert alert-error" id="track-error" role="alert"><?= track_h($error) ?></div><?php endif; ?>
     <form method="post" action="track.php">
       <div class="field">
         <label for="ref">Reference Number</label>
-        <input type="text" id="ref" name="ref" value="<?= track_h($refInput) ?>" placeholder="CLR-20261220-AB12CD" maxlength="40" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input type="text" id="ref" name="ref" value="<?= track_h($refInput) ?>" placeholder="CLR-20261220-AB12CD" maxlength="40" required autocomplete="off" autocapitalize="characters" spellcheck="false" <?= $invalidRef ? 'aria-invalid="true" aria-describedby="track-error"' : '' ?>>
       </div>
       <div class="field">
         <label for="last_name">Last Name</label>
-        <input type="text" id="last_name" name="last_name" value="<?= track_h($surnameInput) ?>" maxlength="100" required autocomplete="family-name">
+        <input type="text" id="last_name" name="last_name" value="<?= track_h($surnameInput) ?>" maxlength="100" required autocomplete="family-name" <?= $invalidSurname ? 'aria-invalid="true" aria-describedby="track-error"' : '' ?>>
       </div>
       <button type="submit">Check Status</button>
     </form>
@@ -196,6 +208,8 @@ $statusInfo = $statusCopy[$status] ?? $statusCopy["pending"];
     <?php endif; ?>
   </section>
   <?php endif; ?>
+  </main>
 </div>
+<script src="assets/accessibility.js" defer></script>
 </body>
 </html>

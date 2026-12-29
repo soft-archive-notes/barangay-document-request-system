@@ -226,6 +226,8 @@ function page_top(string $title): void {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>' . h($title) . ' — Barangay Staff</title>
+  <link rel="stylesheet" href="../assets/accessibility.css">
+  <script src="../assets/accessibility.js" defer></script>
   <style>
     :root {
       --bg: #f3f5f8;
@@ -401,6 +403,12 @@ function page_top(string $title): void {
 </head>
 <body>
   <div class="wrap">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="accessibility-bar" data-accessibility-controls role="group" aria-label="Accessibility preferences">
+      <span>Text size <span data-text-size-value aria-live="polite">100%</span></span>
+      <button type="button" data-scale="-1" aria-label="Decrease text size">A-</button>
+      <button type="button" data-scale="1" aria-label="Increase text size">A+</button>
+    </div>
     <div class="capstone-notice" role="note">
       <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
       <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
@@ -414,10 +422,12 @@ function page_top(string $title): void {
         <a class="nav-btn" href="../index.html">Public Form</a>
       </div>
     </div>';
+    echo '<main id="main-content" tabindex="-1">';
 }
 
 function page_bottom(): void {
-    echo '  </div>
+    echo '  </main>
+  </div>
 </body>
 </html>';
 }

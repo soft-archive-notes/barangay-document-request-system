@@ -16,6 +16,7 @@ header("Referrer-Policy: no-referrer");
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Certificate Verification Coming Soon</title>
+<link rel="stylesheet" href="assets/accessibility.css">
 <style>
   :root {
     --bg: #f3f6f2; --surface: #ffffff; --ink: #17211a; --muted: #5c6b60;
@@ -43,11 +44,18 @@ header("Referrer-Policy: no-referrer");
 </head>
 <body>
 <div class="wrap">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="accessibility-bar" data-accessibility-controls role="group" aria-label="Accessibility preferences">
+    <span>Text size <span data-text-size-value aria-live="polite">100%</span></span>
+    <button type="button" data-scale="-1" aria-label="Decrease text size">A-</button>
+    <button type="button" data-scale="1" aria-label="Increase text size">A+</button>
+  </div>
   <div class="top">
     <div class="brand">Certificate Verification &mdash; Student Demo</div>
     <a href="index.html" style="font-size:13px; color:var(--muted);">Back to home</a>
   </div>
 
+  <main id="main-content" tabindex="-1">
   <div class="capstone-notice" role="note">
     <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
     <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
@@ -60,8 +68,10 @@ header("Referrer-Policy: no-referrer");
     <p>Barangay Clearances printed today do not include a verification QR code. To confirm a clearance, please contact the Barangay office directly.</p>
     <p>This placeholder page does not look up or display any personal information.</p>
   </section>
+  </main>
 
   <div class="foot">Barangay Clearance Request System — Student Capstone Project (Demo)</div>
 </div>
+<script src="assets/accessibility.js" defer></script>
 </body>
 </html>
