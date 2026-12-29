@@ -102,6 +102,14 @@ check("clearance scope uses the clearance document type", clearance_document_typ
 check("clearance title is Barangay Clearance", clearance_title() === "Barangay Clearance" && clearance_certificate_title() === "BARANGAY CLEARANCE");
 check("clearance minimum age is 18", clearance_min_age() === 18);
 check("clearance purposes include Other and standard options", clearance_purposes() === ["Employment", "Government transaction", "ID application", "Travel", "Other"]);
+$requestPage = (string) file_get_contents(__DIR__ . "/../index.html");
+preg_match_all('/<input type="radio" id="purpose-[^"]+" name="purpose" value="([^"]+)"/', $requestPage, $purposeRadioMatches);
+check("public purpose chips preserve configured form values", ($purposeRadioMatches[1] ?? []) === clearance_purposes());
+check("public purpose choices no longer use a dropdown", !str_contains($requestPage, '<select id="purpose"'));
+check("purpose required marker stays attached to the label end", str_contains(
+    $requestPage,
+    '<legend>Purpose of Clearance / Layunin ng <span class="purpose-label-required">Clearance *</span></legend>'
+) && str_contains($requestPage, ".purpose-label-required { white-space: nowrap; }"));
 
 $rejectionTemplates = clearance_rejection_templates();
 check("rejection templates include bilingual presets", count($rejectionTemplates) === 3 && array_reduce(
