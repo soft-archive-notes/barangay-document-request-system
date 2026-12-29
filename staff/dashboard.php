@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/document.php";
+require_once __DIR__ . "/../config/rejection.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -145,6 +146,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (isset($statuses[$action])) {
         $remarks = trim((string) ($_POST["remarks"] ?? ""));
+        $templateMessage = clearance_rejection_message((string) ($_POST["rejection_template"] ?? ""));
+        if ($action === "approve" && $templateMessage !== null && $remarks === $templateMessage) {
+            $remarks = "";
+        }
+        if ($action === "reject" && $remarks === "") {
+            $remarks = $templateMessage ?? "";
+        }
         if (mb_strlen($remarks) > 255) {
             $error = "Remarks must be 255 characters or fewer.";
         } else {
@@ -385,6 +393,7 @@ echo '<style>
   .req-meta { font-size: 0.86rem; color: var(--label); line-height: 1.45; overflow-wrap: anywhere; }
   .req-remarks { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--line-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
   .req-remark-field { display:block; width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:0.88rem; }
+  textarea.req-remark-field { min-height:84px; resize:vertical; }
   .actions { display: flex; gap: 10px; margin-top: 14px; }
   @media (max-width: 520px) {
     .actions { flex-direction: column; }
@@ -582,8 +591,18 @@ if (!$requests) {
                 <input type="hidden" name="id" value="' . (int) $r["id"] . '">
                 <input type="hidden" name="ref" value="' . h($ref) . '">
                 <label style="display:block; margin-bottom:9px;">
-                  <span class="field-label">Remark for resident (optional)</span>
-                  <input type="text" name="remarks" maxlength="255" class="req-remark-field" placeholder="e.g., Ready for pickup after 2 working days; bring a valid ID">
+                  <span class="field-label">Rejection template (English / Filipino)</span>
+                  <select name="rejection_template" class="req-remark-field" aria-describedby="rejection-template-hint">
+                    <option value="">Choose a reason (optional)</option>';
+            foreach (clearance_rejection_templates() as $code => $template) {
+                echo '<option value="' . h($code) . '" data-message="' . h($template["message"]) . '">' . h($template["label"]) . '</option>';
+            }
+            echo '</select>
+                  <span class="hint" id="rejection-template-hint">Selecting a template fills the remarks box; you can edit it or enter custom text.</span>
+                </label>
+                <label style="display:block; margin-bottom:9px;">
+                  <span class="field-label">Remark for resident (optional; editable)</span>
+                  <textarea name="remarks" maxlength="255" class="req-remark-field" placeholder="Choose a template above or enter a custom remark."></textarea>
                 </label>
                 <div class="actions" style="margin-top:0;">
                   <button name="action" value="approve" onclick="return confirm(\'Approve this request?\')">Approve</button>
@@ -661,4 +680,30 @@ if ($ref === "") {
 </script>
 <?php
 }
+?>
+<script>
+document.querySelectorAll('select[name="rejection_template"]').forEach((select) => {
+  const form = select.form;
+  const remarks = form.querySelector('textarea[name="remarks"]');
+  if (!remarks) return;
+
+  select.addEventListener("change", () => {
+    const option = select.selectedOptions[0];
+    if (!option || !option.value) return;
+    remarks.value = option.dataset.message || "";
+    remarks.dataset.templateFilled = "true";
+  });
+
+  remarks.addEventListener("input", () => {
+    remarks.dataset.templateFilled = "false";
+  });
+
+  form.addEventListener("submit", (event) => {
+    if (event.submitter?.value === "approve" && remarks.dataset.templateFilled === "true") {
+      remarks.value = "";
+    }
+  });
+});
+</script>
+<?php
 page_bottom();

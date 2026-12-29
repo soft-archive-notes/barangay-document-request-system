@@ -6,6 +6,7 @@ require __DIR__ . "/../config/accounts.php";
 require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/document.php";
+require __DIR__ . "/../config/rejection.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -101,6 +102,19 @@ check("clearance scope uses the clearance document type", clearance_document_typ
 check("clearance title is Barangay Clearance", clearance_title() === "Barangay Clearance" && clearance_certificate_title() === "BARANGAY CLEARANCE");
 check("clearance minimum age is 18", clearance_min_age() === 18);
 check("clearance purposes include Other and standard options", clearance_purposes() === ["Employment", "Government transaction", "ID application", "Travel", "Other"]);
+
+$rejectionTemplates = clearance_rejection_templates();
+check("rejection templates include bilingual presets", count($rejectionTemplates) === 3 && array_reduce(
+    $rejectionTemplates,
+    fn($valid, $template) => $valid && str_contains($template["label"], " / ") && str_contains($template["message"], " / "),
+    true
+));
+check("rejection template messages fit existing remarks field", array_reduce(
+    $rejectionTemplates,
+    fn($valid, $template) => $valid && mb_strlen($template["message"]) <= 255,
+    true
+));
+check("unknown rejection template has no message", clearance_rejection_message("not_a_template") === null);
 
 // Placeholder features need no schema columns or stored settings yet.
 $settingsPlaceholder = settings_validate_input(array_merge($settingsInput, [
