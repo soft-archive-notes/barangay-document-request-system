@@ -7,6 +7,7 @@ This branch intentionally excludes the other six document types. The full multi-
 ## Features
 
 - Public request form with client and server validation, unique `CLR-YYYYMMDD-XXXXXX` reference numbers, QR claim stub, and rate limiting. The API rejects any document type other than `clearance`.
+- **Student capstone demo notice** on the public request form, Track a Request, verification placeholder, and all staff pages, with the explicit warning: "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." (English + Filipino). Public pages do not claim official government or official verification branding.
 - Public **Track a Request** page (`track.php`) using reference number + last name. It shows only the document type, status, dates, and staff remarks.
 - Live office availability (`open`, `limited`, `closed`) updated by staff and shown on the public pages.
 - Staff login with per-username and per-IP rate limits, session hardening, idle and absolute timeouts, plus a **My Account** page for changing your own password.

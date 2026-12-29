@@ -384,13 +384,30 @@ function page_top(string $title): void {
       border: 1px solid var(--bad-line);
       font-size: 0.88rem;
     }
+    .capstone-notice {
+      margin: 0 0 16px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: #fff6e0;
+      color: #8a5300;
+      border: 1px solid #f2d18b;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .capstone-notice span { display: block; }
+    .capstone-notice .fil { margin-top: 4px; font-weight: 500; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <div class="capstone-notice" role="note">
+      <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
+      <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
+    </div>
     <div class="top-bar">
       <div>
-        <div class="brand-kicker">Barangay Service Portal</div>
+        <div class="brand-kicker">Student Capstone Project &bull; Barangay Service (Demo)</div>
         <h1>' . h($title) . '</h1>
       </div>
       <div class="nav-actions">

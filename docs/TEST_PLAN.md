@@ -95,6 +95,7 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 54 | No migration needed | Use a standard current database/schema without verification columns; submit, approve, print, track, save settings | All flows work with no missing-column errors |
 | 55 | Non-clearance rows hidden | With a reused database containing another document type row, open dashboard/list/lookup/track/certificate | Non-clearance row does not appear; certificate for that id returns 404; no errors |
 | 56 | Deploy preserves server files | Upload with clean zip or `deploy.sh` after server has `config/database.php`, `staff/seal.png`, `staff/bagong.png` | Preserved; local tests/docs/secrets not uploaded; `verify.php` placeholder and `config/document.php` included |
+| 57 | Capstone demo notice | Open the public request form, Track a Request, verify.php, and staff login/dashboard | Bilingual notice "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." is visible on each page; no "Republic of the Philippines" header on the request form and no "Official Certificate Verification" label on verify.php |
 
 ## Sign-off
 

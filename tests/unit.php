@@ -113,6 +113,21 @@ check("schema needs no verification columns", !str_contains($schemaText, "verifi
 $verifyText = (string) file_get_contents(__DIR__ . "/../verify.php");
 check("verify page is an inert coming-soon placeholder", str_contains($verifyText, "Coming soon") && !str_contains($verifyText, "verification_code") && !str_contains($verifyText, "SELECT"));
 
+// Capstone demo notice must appear on every public-facing page (and staff pages).
+$publicPages = [
+    "index.html" => (string) file_get_contents(__DIR__ . "/../index.html"),
+    "track.php" => (string) file_get_contents(__DIR__ . "/../track.php"),
+    "verify.php" => $verifyText,
+    "staff/auth.php" => (string) file_get_contents(__DIR__ . "/../staff/auth.php"),
+];
+$noticeEn = "Student capstone project.";
+$noticeFil = "Proyekto ng estudyante.";
+foreach ($publicPages as $pageName => $pageText) {
+    check("capstone demo notice present on " . $pageName, str_contains($pageText, $noticeEn) && str_contains($pageText, $noticeFil));
+}
+check("request page does not claim official government branding", !str_contains($publicPages["index.html"], "Republic of the Philippines"));
+check("verify placeholder does not claim official verification", !str_contains($publicPages["verify.php"], "Official Certificate Verification"));
+
 // CSV formula-injection protection.
 check("csv keeps normal text", csv_safe_cell("Juan Dela Cruz") === "Juan Dela Cruz");
 check("csv neutralizes equals formulas", csv_safe_cell("=1+1") === "'=1+1");

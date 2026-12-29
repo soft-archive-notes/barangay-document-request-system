@@ -1,5 +1,12 @@
 # Changelog
 
+## Capstone demo notice fix
+
+- Added the bilingual student-capstone/demo notice to the public request form, Track a Request, verification placeholder, and staff pages, matching the main portal's warning: not an official government website, demo only, use sample data, do not enter real personal information.
+- Replaced misleading public branding: `Republic of the Philippines • Barangay Service` → `Student Capstone Project • Barangay Service (Demo)`, and `Official Certificate Verification` → `Certificate Verification — Student Demo`.
+- Added a demo-only hint under the request submit button and an explicit "student capstone project, not an official government website" line in the About This Portal card.
+- Added unit checks ensuring the notice is present on every public-facing page and no official branding remains on the request/verify pages.
+
 ## Capstone release — Barangay Clearance only
 
 ### Scope

@@ -93,14 +93,22 @@
     .ref-code { display: inline-block; margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 15px; background: rgba(255, 255, 255, 0.75); padding: 4px 10px; border-radius: 8px; }
     .creators-card p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; }
     .creators-card p:last-child { margin-bottom: 0; }
+    .capstone-notice { margin: 0 0 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--limited-bg); color: var(--limited-fg); border: 1px solid #f2d18b; font-size: 14px; font-weight: 600; text-align: center; }
+    .capstone-notice span { display: block; }
+    .capstone-notice .fil { margin-top: 4px; font-weight: 500; }
   .qr-box{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}.qr-box canvas,.qr-box img{background:#fff;padding:8px;border-radius:10px;border:1px solid rgba(21,105,54,.2)}.qr-caption{font-size:12.5px;font-weight:600}</style>
 <script src="assets/vendor/qrcode.min.js"></script></head>
 <body>
   <div class="container">
     <header class="topbar">
-      <span class="brand-tag">Republic of the Philippines &bull; Barangay Service</span>
+      <span class="brand-tag">Student Capstone Project &bull; Barangay Service (Demo)</span>
       <a class="staff-link" href="staff/login.php">Staff Portal</a>
     </header>
+
+    <div class="capstone-notice" role="note">
+      <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
+      <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
+    </div>
 
     <section class="card hero">
       <span class="card-label">Welcome</span>
@@ -213,12 +221,14 @@
         </div>
 
         <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">Submit Request</button>
+        <p class="hint" style="text-align:center; margin-top: 10px;">Student capstone demo only — do not enter real personal information.</p>
       </form>
     </section>
 
     <section id="from-creators" class="card creators-card" aria-labelledby="creators-heading">
       <span class="card-label">From the Creators</span>
       <h2 id="creators-heading" class="section-heading" style="margin-top: 6px;">Built for Everyday Access</h2>
+      <p><strong>This is a student capstone project and is not an official government website.</strong> It is a demo only; please use sample data and do not enter real personal information.</p>
       <p>This portal was created to make requesting a Barangay Clearance clearer, faster, and easier to follow from a phone or computer—reducing confusion around office availability and keeping request tracking organized for barangay staff.</p>
       <p>We designed it with a clean, straightforward layout so residents can focus on what they need without extra steps or clutter. Thank you for using the service.</p>
     </section>

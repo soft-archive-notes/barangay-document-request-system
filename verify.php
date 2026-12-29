@@ -36,13 +36,21 @@ header("Referrer-Policy: no-referrer");
   p { margin: 0 0 12px; color: var(--muted); }
   .note { padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink); font-size: 14px; font-weight: 600; }
   .foot { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
+  .capstone-notice { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); font-size: 14px; font-weight: 600; text-align: center; }
+  .capstone-notice span { display: block; }
+  .capstone-notice .fil { margin-top: 4px; font-weight: 500; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">Official Certificate Verification</div>
+    <div class="brand">Certificate Verification &mdash; Student Demo</div>
     <a href="index.html" style="font-size:13px; color:var(--muted);">Back to home</a>
+  </div>
+
+  <div class="capstone-notice" role="note">
+    <span><strong>Student capstone project.</strong> Not an official government website. Demo only: use sample data. Do not enter real personal information.</span>
+    <span class="fil" lang="fil"><strong>Proyekto ng estudyante.</strong> Hindi ito opisyal na website ng gobyerno. Demo lamang: gumamit ng sample data. Huwag maglagay ng tunay na personal na impormasyon.</span>
   </div>
 
   <section class="card">
@@ -53,7 +61,7 @@ header("Referrer-Policy: no-referrer");
     <p>This placeholder page does not look up or display any personal information.</p>
   </section>
 
-  <div class="foot">Barangay Clearance Request System</div>
+  <div class="foot">Barangay Clearance Request System — Student Capstone Project (Demo)</div>
 </div>
 </body>
 </html>
