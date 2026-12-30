@@ -3,6 +3,7 @@ require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/document.php";
 require_once __DIR__ . "/../config/rejection.php";
+require_once __DIR__ . "/../config/verification.php";
 
 enforce_session_timeout($pdo);
 date_default_timezone_set("Asia/Manila");
@@ -12,6 +13,7 @@ if (!isset($_SESSION["staff_id"])) {
     header("Location: login.php");
     exit;
 }
+$role = strtolower((string) ($_SESSION["role"] ?? "staff"));
 
 $requestCols = db_table_columns($pdo, "requests");
 $hasRemarks = in_array("remarks", $requestCols, true)
@@ -72,13 +74,11 @@ function dash_pager(int $page, int $totalPages, int $total, string $status): str
     $out .= $page < $totalPages ? $btn($page + 1, "Next &rarr;") : '<span class="pager-btn disabled">Next &rarr;</span>';
     return $out . '</div></nav>';
 }
-$role = strtolower((string) ($_SESSION["role"] ?? "staff"));
-
 // Admin-only CSV export of the current list filters (never lookup mode).
 if (($_GET["export"] ?? "") === "csv") {
     if ($role !== "admin") {
         http_response_code(403);
-        exit("Admins only.");
+        exit("Admins only. / Mga admin lamang.");
     }
     if ($ref !== "") {
         header("Location: " . dash_url($statusFilter));
@@ -142,9 +142,66 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
+    if ($action === "revoke_qr") {
+        if ($role !== "admin") {
+            http_response_code(403);
+            exit("Admins only.");
+        }
+
+        $requestId = (int) ($_POST["id"] ?? 0);
+        $reason = trim((string) ($_POST["revoke_reason"] ?? ""));
+        if ($reason === "") {
+            $error = "A reason is required to revoke a QR code. / Kailangan ng dahilan upang bawiin ang QR code.";
+        } elseif (mb_strlen($reason) > 255) {
+            $error = "Revocation reason must be 255 characters or fewer. / Hindi dapat lumampas sa 255 character ang dahilan.";
+        } elseif (!verification_columns_ready($pdo)) {
+            $error = "QR verification is not enabled until the database upgrade is applied. / Hindi gagana ang QR verification hangga't hindi nailalapat ang database upgrade.";
+        } else {
+            try {
+                $stmt = $pdo->prepare(
+                    "SELECT request_number, verification_code, verification_revoked_at
+                     FROM requests
+                     WHERE id = ? AND status = 'approved' AND document_type = ?
+                     LIMIT 1"
+                );
+                $stmt->execute([$requestId, clearance_document_type()]);
+                $request = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$request || !verification_code_is_valid((string) ($request["verification_code"] ?? ""))) {
+                    $error = "Only approved requests with a verification QR can be revoked. / QR verification lang ng mga aprubadong kahilingan ang maaaring bawiin.";
+                } elseif (trim((string) ($request["verification_revoked_at"] ?? "")) !== "") {
+                    $error = "This QR code is already revoked. / Nabawi na ang QR code na ito.";
+                } else {
+                    $update = $pdo->prepare(
+                        "UPDATE requests
+                         SET verification_revoked_at = NOW(), verification_revoked_reason = ?
+                         WHERE id = ? AND status = 'approved' AND document_type = ?
+                           AND verification_code = ? AND verification_revoked_at IS NULL"
+                    );
+                    $update->execute([
+                        $reason,
+                        $requestId,
+                        clearance_document_type(),
+                        (string) $request["verification_code"],
+                    ]);
+                    if ($update->rowCount() !== 1) {
+                        $error = "The QR code could not be revoked. Reload the request and try again. / Hindi mabawi ang QR code. I-reload ang kahilingan at subukan muli.";
+                    } else {
+                        $revokedRef = (string) ($request["request_number"] ?? "");
+                        log_action($pdo, "revoked QR code", $revokedRef);
+                        header("Location: dashboard.php?ref=" . rawurlencode($revokedRef));
+                        exit;
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log("QR revoke failed: " . $e->getMessage());
+                $error = "Could not revoke the QR code. Please try again. / Hindi mabawi ang QR code. Pakisubukan muli.";
+            }
+        }
+    }
+
     $statuses = ["approve" => "approved", "reject" => "rejected"];
 
-    if (isset($statuses[$action])) {
+    if (isset($statuses[$action]) && $error === "") {
         $remarks = trim((string) ($_POST["remarks"] ?? ""));
         $templateMessage = clearance_rejection_message((string) ($_POST["rejection_template"] ?? ""));
         if ($action === "approve" && $templateMessage !== null && $remarks === $templateMessage) {
@@ -176,6 +233,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $stmt->execute([$statuses[$action], (int) ($_POST["id"] ?? 0), clearance_document_type()]);
                 }
                 if ($stmt->rowCount() > 0) {
+                    if ($statuses[$action] === "approved") {
+                        verification_ensure_for_request($pdo, (int) ($_POST["id"] ?? 0));
+                    }
                     log_action($pdo, $statuses[$action], $ref);
                 }
                 $query = "ref=" . rawurlencode($ref);
@@ -612,7 +672,37 @@ if (!$requests) {
         }
 
         if ($status === "approved") {
-            echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
+            $qrRevoked = verification_columns_ready($pdo) && verification_is_revoked($r);
+            if ($qrRevoked) {
+                echo '<span class="btn-outline" aria-disabled="true">Revoked / Binawi</span>';
+            } else {
+                echo '<a class="btn-outline" href="certificate.php?id=' . (int) $r["id"] . '">Print certificate</a>';
+            }
+            if ($role === "admin") {
+                if (!verification_columns_ready($pdo)) {
+                    echo '<p class="hint">QR verification is unavailable until the database upgrade is applied. / Hindi magagamit ang QR verification hangga\'t hindi nailalapat ang database upgrade.</p>';
+                } elseif (verification_code_is_valid((string) ($r["verification_code"] ?? ""))) {
+                    if ($qrRevoked) {
+                        $revokedAt = trim((string) ($r["verification_revoked_at"] ?? ""));
+                        echo '<div class="req-remarks"><strong>QR revoked / Nabawi ang QR:</strong> ' . h($revokedAt)
+                            . ' — ' . h((string) ($r["verification_revoked_reason"] ?? "")) . '</div>';
+                    } else {
+                        echo '<details style="margin-top:10px;">
+                          <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--bad);">Revoke verification QR / Bawiin ang QR</summary>
+                          <form method="post" style="margin-top:8px;" onsubmit="return confirm(\'Revoke this certificate QR code? / Bawiin ang QR code ng sertipikong ito?\')">
+                            <input type="hidden" name="token" value="' . $token . '">
+                            <input type="hidden" name="action" value="revoke_qr">
+                            <input type="hidden" name="id" value="' . (int) $r["id"] . '">
+                            <label style="display:block; margin-bottom:6px;">
+                              <span class="field-label">Reason for revoking / Dahilan ng pagbawi</span>
+                              <input type="text" name="revoke_reason" maxlength="255" required class="req-remark-field" placeholder="Reason (max 255 characters) / Dahilan (hanggang 255 character)">
+                            </label>
+                            <button class="reject" style="padding:7px 12px;border-radius:8px;border:0;font-weight:700;cursor:pointer;">Revoke QR / Bawiin ang QR</button>
+                          </form>
+                        </details>';
+                    }
+                }
+            }
         }
 
         echo '</article>';

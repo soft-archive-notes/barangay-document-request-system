@@ -129,6 +129,11 @@ page_top("Barangay Settings");
       <span class="field-label">Motto / tagline</span>
       <input name="motto" maxlength="80" value="<?= h($settings["motto"] ?? "") ?>">
     </label>
+    <label style="margin-top:14px;">
+      <span class="field-label">Official site URL for certificate QR / Opisyal na URL para sa QR ng sertipiko</span>
+      <input type="url" name="app_base_url" maxlength="200" value="<?= h($settings["app_base_url"] ?? "") ?>" placeholder="https://your-site.example">
+      <span class="hint-text">Use the final HTTPS address. Leave blank only for local testing. The QR signing key is stored privately and is never shown here. / Gamitin ang pinal na HTTPS address. Iwanang blangko para lamang sa lokal na pagsusuri. Nakatago at hindi ipinapakita rito ang susi ng QR.</span>
+    </label>
 
     <h2 class="group-title" style="margin-top:22px;">Officials</h2>
     <div class="grid-2">
@@ -155,10 +160,10 @@ page_top("Barangay Settings");
       <span class="hint-text">One name per line (up to 20). The certificate adds "HON." before each name, so enter names without that prefix.</span>
     </label>
 
-    <h2 class="group-title" style="margin-top:22px;">Certificate Verification &amp; Signature <span class="coming-pill">Coming soon</span></h2>
+    <h2 class="group-title" style="margin-top:22px;">Certificate QR Verification / Beripikasyon ng QR ng Sertipiko</h2>
     <div class="check-card placeholder-card">
-      <p><strong>This feature is not enabled yet.</strong> QR certificate verification, document fingerprints, and uploading the Punong Barangay's signature image are planned for a future update.</p>
-      <p class="hint-text" style="margin-top:0;">Barangay Clearances printed today use the Punong Barangay name entered above and do not include a QR code or signature image. This placeholder needs no database changes.</p>
+      <p><strong>Approved Barangay Clearances receive a signed QR code and fingerprint.</strong> The public verification page shows only a masked name and certificate status. / <strong>May nilagdaang QR code at fingerprint ang mga aprubadong Barangay Clearance.</strong> Nakubliang pangalan at katayuan lamang ang makikita sa pampublikong pahina.</p>
+      <p class="hint-text" style="margin-top:0;">The QR signing key is generated and kept server-side. It is not shown in this page or accepted from form submissions. Signature image upload remains unavailable. / Awtomatikong ginagawa at itinatago sa server ang susi ng QR. Hindi ito ipinapakita o tinatanggap mula sa form. Hindi pa magagamit ang pag-upload ng larawan ng pirma.</p>
     </div>
 
     <h2 class="group-title" style="margin-top:22px;">Certificate Watermark</h2>

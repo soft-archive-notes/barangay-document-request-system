@@ -7,6 +7,7 @@ require __DIR__ . "/../config/settings.php";
 require __DIR__ . "/../config/export.php";
 require __DIR__ . "/../config/document.php";
 require __DIR__ . "/../config/rejection.php";
+require __DIR__ . "/../config/verification.php";
 
 $failures = [];
 function check(string $name, bool $ok): void {
@@ -96,6 +97,14 @@ check("settings require barangay name", $settingsErrors !== []);
 $tooManyMembers = implode("\n", array_map(fn($i) => "Member $i", range(1, 21)));
 [$cleanTooMany, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["council_members" => $tooManyMembers]));
 check("settings reject more than 20 council members", $settingsErrors !== []);
+[$cleanUrlSettings, $settingsErrors] = settings_validate_input(array_merge($settingsInput, [
+    "app_base_url" => "https://barangay.example/",
+    "verification_hmac_key" => str_repeat("b", 64),
+]));
+check("settings accept canonical HTTPS verification URL", $settingsErrors === [] && $cleanUrlSettings["app_base_url"] === "https://barangay.example");
+check("settings never accept the QR signing key from form data", !array_key_exists("verification_hmac_key", $cleanUrlSettings));
+[$cleanHttpUrl, $settingsErrors] = settings_validate_input(array_merge($settingsInput, ["app_base_url" => "http://barangay.example"]));
+check("settings reject non-HTTPS verification URL", $settingsErrors !== []);
 
 // Barangay Clearance scope configuration.
 check("clearance scope uses the clearance document type", clearance_document_type() === "clearance");
@@ -124,16 +133,80 @@ check("rejection template messages fit existing remarks field", array_reduce(
 ));
 check("unknown rejection template has no message", clearance_rejection_message("not_a_template") === null);
 
-// Placeholder features need no schema columns or stored settings yet.
-$settingsPlaceholder = settings_validate_input(array_merge($settingsInput, [
-    "app_base_url" => "https://barangay.example/",
-    "captain_signature_file" => "captain-0123456789abcdef.png",
-]));
-check("settings ignore future verification and signature fields", $settingsPlaceholder[1] === [] && !array_key_exists("app_base_url", $settingsPlaceholder[0]) && !array_key_exists("captain_signature_file", $settingsPlaceholder[0]));
+// Signed certificate verification helpers.
+$signingKey = str_repeat("a", 64);
+$verificationCode = verification_nonce_code();
+$verificationSig = verification_signature($verificationCode, $signingKey);
+check("verification codes are 64 lowercase hex characters", verification_code_is_valid($verificationCode));
+check("signed QR signature is 64 lowercase hex characters", (bool) preg_match('/^[a-f0-9]{64}$/', $verificationSig));
+check("signed QR rejects altered code, signature, and key", !verification_signature_ok($verificationCode, str_repeat("0", 64), $signingKey)
+    && !verification_signature_ok(str_repeat("0", 64), $verificationSig, $signingKey)
+    && !verification_signature_ok($verificationCode, $verificationSig, str_repeat("b", 64)));
+check("masked verifier name hides first name", verification_mask_name("Juan", "Dela Cruz") === "J. Dela Cruz");
+$verifyUrl = verification_signed_public_url("https://barangay.example/", $verificationCode, [
+    "verification_hmac_key" => $signingKey,
+]);
+check("certificate QR URL carries code and signature", str_contains(
+    $verifyUrl,
+    "?code=" . $verificationCode . "&sig=" . $verificationSig
+));
+$fingerprintInput = [
+    "request_number" => "CLR-20261229-ABC234",
+    "document_type" => "clearance",
+    "first_name" => "Juan",
+    "last_name" => "Dela Cruz",
+    "address" => "Sample Purok",
+    "purpose" => "Employment",
+    "details" => "",
+    "processed_at" => "2026-12-29 12:00:00",
+];
+$fingerprint = verification_fingerprint($fingerprintInput, "Sample Captain", $verificationCode, $signingKey);
+$fingerprintChanged = verification_fingerprint(
+    array_merge($fingerprintInput, ["purpose" => "Travel"]),
+    "Sample Captain",
+    $verificationCode,
+    $signingKey
+);
+check("fingerprint is stable and changes when certificate data changes", $fingerprint === verification_fingerprint(
+    $fingerprintInput,
+    "Sample Captain",
+    $verificationCode,
+    $signingKey
+) && $fingerprint !== $fingerprintChanged);
+check("revocation state detects revoked rows and leaves active rows printable", verification_is_revoked([
+    "verification_revoked_at" => "2026-12-30 09:00:00",
+]) && !verification_is_revoked(["verification_revoked_at" => null]));
+
 $schemaText = (string) file_get_contents(__DIR__ . "/../schema.sql");
-check("schema needs no verification columns", !str_contains($schemaText, "verification_code") && !str_contains($schemaText, "cert_document_hash") && !str_contains($schemaText, "captain_signatory"));
+check("schema includes clearance verification and revocation fields", str_contains($schemaText, "verification_code CHAR(64)")
+    && str_contains($schemaText, "captain_signatory VARCHAR(120)")
+    && str_contains($schemaText, "cert_document_hash CHAR(64)")
+    && str_contains($schemaText, "verification_revoked_at DATETIME")
+    && str_contains($schemaText, "verification_revoked_reason VARCHAR(255)")
+    && str_contains($schemaText, "UNIQUE KEY uq_requests_verification"));
+$verificationText = (string) file_get_contents(__DIR__ . "/../config/verification.php");
+check("verification checks columns before querying them", str_contains($verificationText, "function verification_columns_ready")
+    && str_contains($verificationText, 'db_has_column($pdo, "requests", $column)'));
 $verifyText = (string) file_get_contents(__DIR__ . "/../verify.php");
-check("verify page is an inert coming-soon placeholder", str_contains($verifyText, "Coming soon") && !str_contains($verifyText, "verification_code") && !str_contains($verifyText, "SELECT"));
+check("public verifier masks names and validates signed clearance lookup", str_contains($verifyText, "verification_mask_name")
+    && str_contains($verifyText, "document_type = ?")
+    && str_contains($verifyText, "verification_signature_ok"));
+check("public verifier never renders sensitive fields or revocation reason", !str_contains($verifyText, '$result["address"]')
+    && !str_contains($verifyText, '$result["birthdate"]')
+    && !str_contains($verifyText, '$result["verification_revoked_reason"]'));
+$dashboardText = (string) file_get_contents(__DIR__ . "/../staff/dashboard.php");
+$certificateText = (string) file_get_contents(__DIR__ . "/../staff/certificate.php");
+check("QR revocation is admin-only and CSRF-protected", str_contains($dashboardText, '$role !== "admin"')
+    && str_contains($dashboardText, 'if ($action === "revoke_qr")')
+    && str_contains($dashboardText, "check_token();"));
+check("revoked clearance cannot print and dashboard shows revoked state", str_contains($certificateText, "This clearance was revoked and cannot be printed.")
+    && str_contains($certificateText, 'verification_is_revoked($r)')
+    && str_contains($dashboardText, "Revoked / Binawi")
+    && str_contains($dashboardText, 'verification_is_revoked($r)'));
+$settingsPageText = (string) file_get_contents(__DIR__ . "/../staff/settings.php");
+check("settings page never displays or accepts the QR signing key", str_contains($settingsPageText, 'name="app_base_url"')
+    && !str_contains($settingsPageText, 'name="verification_hmac_key"')
+    && !str_contains($settingsPageText, '$settings["verification_hmac_key"]'));
 
 // Capstone demo notice must appear on every public-facing page (and staff pages).
 $publicPages = [
@@ -148,7 +221,7 @@ foreach ($publicPages as $pageName => $pageText) {
     check("capstone demo notice present on " . $pageName, str_contains($pageText, $noticeEn) && str_contains($pageText, $noticeFil));
 }
 check("request page does not claim official government branding", !str_contains($publicPages["index.html"], "Republic of the Philippines"));
-check("verify placeholder does not claim official verification", !str_contains($publicPages["verify.php"], "Official Certificate Verification"));
+check("verify page does not claim official government verification", !str_contains($publicPages["verify.php"], "Official Certificate Verification"));
 
 // CSV formula-injection protection.
 check("csv keeps normal text", csv_safe_cell("Juan Dela Cruz") === "Juan Dela Cruz");

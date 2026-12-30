@@ -7,23 +7,24 @@ This branch intentionally excludes the other six document types. The full multi-
 ## Features
 
 - Public request form with client and server validation, unique `CLR-YYYYMMDD-XXXXXX` reference numbers, QR claim stub, and rate limiting. The API rejects any document type other than `clearance`.
-- **Student capstone demo notice** on the public request form, Track a Request, verification placeholder, and all staff pages, with the explicit warning: "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." (English + Filipino). Public pages do not claim official government or official verification branding.
+- **Student capstone demo notice** on the public request form, Track a Request, certificate verification page, and all staff pages, with the explicit warning: "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." (English + Filipino). Public pages do not claim official government branding.
 - Public **Track a Request** page (`track.php`) using reference number + last name. It shows only the document type, status, dates, and staff remarks.
 - Live office availability (`open`, `limited`, `closed`) updated by staff and shown on the public pages.
 - Staff login with per-username and per-IP rate limits, session hardening, idle and absolute timeouts, plus a **My Account** page for changing your own password.
 - Admin page for adding staff, resetting temporary passwords, disabling/enabling accounts, and changing roles. The last active admin cannot be disabled or demoted.
 - Staff dashboard with status filters, pagination, lookup by typed reference or scanned claim-stub QR code, approve/reject with an optional remark for the resident, and certificate printing.
+- Approved Barangay Clearances can receive a signed verification QR and keyed document fingerprint. The public verifier shows a masked holder name and status only. An admin can revoke a QR with a required reason.
 - Admin-only activity log page with filters, pagination, and CSV export, plus admin-only request CSV export from the dashboard.
-- Barangay Settings page (admin) for barangay details, officials, and the `SAMPLE - NOT VALID` watermark. Certificates read these settings and include the request reference number.
+- Barangay Settings page (admin) for barangay details, officials, the official HTTPS site URL, and the `SAMPLE - NOT VALID` watermark. The QR HMAC key is generated and stored server-side; it is never displayed or accepted from the settings form.
 - Security headers, forced HTTPS on production, deny rules for config/backups, PDO prepared statements, output escaping, CSRF tokens, and session revocation after password/account changes.
 
-## Coming soon (placeholders for now)
+## Verification scope and safeguards
 
-These areas are intentionally inert placeholders in this capstone release and require **no database migration or extra columns**:
-
-- **Online QR certificate verification (`verify.php`):** the public page is a static "Coming soon" placeholder. It does not look up records or show personal data. Printed clearances do not include a verification QR code yet.
-- **Document fingerprint:** not generated yet.
-- **Punong Barangay signature image upload:** the Barangay Settings page shows a "Coming soon" placeholder instead of upload controls. Printed clearances use the Punong Barangay name entered in settings and no signature image.
+- Signed QR verification is limited to Barangay Clearance. The public page shows only a masked name, issuance date, short fingerprint, and valid/revoked status; it never shows a full name, address, birthdate, or revocation reason.
+- Existing databases need the additive migration documented in `docs/MIGRATION.md`. Before those columns exist, certificates still print without a QR, the public verifier reports that setup is pending, and revocation is unavailable.
+- Only an admin can revoke an issued QR, using a CSRF-protected form and required reason. The reason is visible only to staff/admin.
+- HMAC signing keys are generated and saved in `barangay_settings`; the settings form cannot change or display the key. Keep a database backup protected because it contains this key.
+- Punong Barangay signature image upload remains unavailable. No retention tombstones or purge feature are included.
 
 The existing **claim-stub QR code** on the public request confirmation (which encodes just the reference number for staff lookup) is active and separate from future certificate verification.
 
@@ -57,7 +58,7 @@ Use a **separate database and hosting folder/subdomain** for the capstone. Never
 
 ## Reusing an existing database
 
-No schema migration is required for verification or signature placeholders. Standard tables from current installations (`staff`, `requests` with remarks, `office_status`, `logs`, `rate_limits`, `barangay_settings`) work as-is. Non-clearance rows already in a reused database are left untouched but are hidden by this portal. See **[docs/MIGRATION.md](docs/MIGRATION.md)** for older-database notes and deployment order.
+Fresh databases use the current `schema.sql`. Older databases can continue without QR verification until the additive migration in **[docs/MIGRATION.md](docs/MIGRATION.md)** is applied. Test migrations on a separate local database first; non-clearance rows already in a reused database are left untouched but hidden by this portal.
 
 ## Deployment
 
@@ -78,7 +79,7 @@ Manual zip deploys must not include a top-level `htdocs/` folder and must be ext
 - Login and submission rate limits trust proxy headers only from Cloudflare's published IP ranges or from proxies listed in the `RL_TRUSTED_PROXIES` environment variable (comma-separated IPs/CIDRs).
 - Passwords use `password_hash`/`password_verify`; new passwords must be at least 10 characters and at most 72 bytes. Unknown usernames are verified against a dummy hash to reduce timing differences.
 - Changing a password, resetting a password, disabling an account, or changing a role increments `session_version`, so existing sessions are rejected on their next request. Role and active status are also re-read from the database on every staff page request.
-- Staff pages send `Cache-Control: no-store`. The public tracking page is rate-limited and returns only minimal, non-sensitive fields. The `verify.php` placeholder is static, sends `no-store` / `noindex` / `no-referrer` headers, and never reads or displays personal data.
+- Staff pages send `Cache-Control: no-store`. The public tracking page is rate-limited and returns only minimal fields. The verifier is rate-limited, sends `no-store` / `noindex` / `no-referrer` headers, requires an HMAC-signed code, and never displays the holder's full name, address, birthdate, or revocation reason.
 - CSRF tokens are required on every state-changing POST. Do not add state-changing GET endpoints.
 - If you use another CDN or external script, update the Content-Security-Policy in `.htaccess` and add SRI attributes. Prefer self-hosted files.
 
@@ -90,6 +91,6 @@ Run the local checks before deploying:
 ./tests/run.sh
 ```
 
-The script lints all PHP files, syntax-checks the vendored JavaScript when Node.js is available, and runs unit checks for rate-limit IP handling, office-status normalization, password policy, username validation, settings validation and watermark confirmation, CSV formula-injection protection, Barangay Clearance scope configuration, and inert placeholder guarantees (no verification columns in `schema.sql`, no lookup in `verify.php`).
+The script lints all PHP files, syntax-checks the vendored JavaScript when Node.js is available, and runs unit checks for rate-limit IP handling, office-status normalization, password policy, username validation, settings validation and watermark confirmation, CSV formula-injection protection, Barangay Clearance scope, signed verification helpers, and verification privacy safeguards.
 
 See **[docs/TEST_PLAN.md](docs/TEST_PLAN.md)** for the manual test cases to run on a staging/local database before going live. See **[docs/OPERATIONS.md](docs/OPERATIONS.md)** for backups, privacy, retention, and incident checklists.

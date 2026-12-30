@@ -2,6 +2,7 @@
 require __DIR__ . "/auth.php";
 require_once __DIR__ . "/../config/settings.php";
 require_once __DIR__ . "/../config/document.php";
+require_once __DIR__ . "/../config/verification.php";
 
 if (function_exists("enforce_session_timeout")) {
     enforce_session_timeout($pdo);
@@ -20,10 +21,20 @@ $r = $stmt->fetch();
 
 if (!$r) {
     http_response_code(404);
-    exit("Only approved requests can be printed.");
+    exit("Only approved requests can be printed. / Mga aprubadong kahilingan lamang ang maaaring i-print.");
+}
+
+if (verification_columns_ready($pdo) && verification_is_revoked($r)) {
+    http_response_code(410);
+    exit("This clearance was revoked and cannot be printed. / Binawi ang clearance na ito at hindi na maaaring i-print.");
 }
 
 log_action($pdo, "opened certificate", $r["request_number"]);
+
+$verifiedRequest = verification_ensure_for_request($pdo, (int) $r["id"]);
+if ($verifiedRequest !== null) {
+    $r = $verifiedRequest;
+}
 
 $settings = get_settings($pdo);
 $barangayName = trim((string) ($settings["barangay_name"] ?? "")) ?: "Barangay Estefania";
@@ -39,6 +50,22 @@ $secretary = trim((string) ($settings["secretary_name"] ?? ""));
 $treasurer = trim((string) ($settings["treasurer_name"] ?? ""));
 
 $title = clearance_certificate_title();
+$verificationCode = trim((string) ($r["verification_code"] ?? ""));
+$documentFingerprint = trim((string) ($r["cert_document_hash"] ?? ""));
+$signingKey = verification_hmac_key($settings);
+$verifyUrl = "";
+if (verification_columns_ready($pdo)
+    && verification_code_is_valid($verificationCode)
+    && preg_match('/^[a-f0-9]{64}$/', $documentFingerprint)
+    && !verification_is_revoked($r)
+    && $signingKey !== "") {
+    $verifyUrl = verification_signed_public_url(
+        verification_base_url($settings),
+        $verificationCode,
+        $settings
+    );
+}
+$fingerprintShort = $verifyUrl !== "" ? verification_fingerprint_short($documentFingerprint) : "";
 
 $name = mb_strtoupper(implode(" ", array_filter(
     [$r["first_name"], preg_match('/^(n[\/.]?a\.?|none|no middle name|wala|[-.]+)$/i', trim((string) $r["middle_name"])) ? "" : $r["middle_name"], $r["last_name"]]
@@ -120,6 +147,11 @@ function logo($file, $label) {
   .text { text-indent: .5in; text-align: justify; }
   .blank { display: inline-block; text-indent: 0; min-width: 1in; padding: 0 8px; border-bottom: 1px solid #000; text-align: center; font-weight: bold; }
   .captain { margin: .45in 0 0 auto; width: 3.1in; text-align: center; line-height: 1.3; }
+  .verify-block { display:flex; align-items:center; gap:10px; max-width:4.7in; margin:14px 0 0 auto; padding-top:8px; border-top:1px solid #000; font:10px/1.3 Arial,sans-serif; }
+  .verify-qr { flex:none; width:1.35in; height:1.35in; padding:.06in; border:1px solid #000; background:#fff; }
+  .verify-qr canvas,.verify-qr img { display:block; width:100% !important; height:100% !important; }
+  .verify-copy { min-width:0; overflow-wrap:anywhere; }
+  .verify-fingerprint { font-family:ui-monospace,monospace; font-weight:bold; }
   .sample { position: absolute; top: 45%; left: 0; width: 100%; text-align: center; transform: rotate(-35deg);
             font: bold 64px Arial, sans-serif; color: rgba(200,0,0,.18); pointer-events: none; }
   .print { display: block; width: 8.5in; margin: 0 auto; padding: 22px; font-size: 28px; }
@@ -169,8 +201,33 @@ function logo($file, $label) {
       <div class="captain">
         <b><u><?= h($captain) ?></u></b><br>Punong Barangay
       </div>
+      <?php if ($verifyUrl !== ""): ?>
+      <div class="verify-block">
+        <div class="verify-qr" id="verify-qr" data-url="<?= h($verifyUrl) ?>" role="img" aria-label="Signed QR code to verify this clearance / Nilagdaang QR code para beripikahin ang clearance"></div>
+        <div class="verify-copy">
+          <strong>VERIFY CLEARANCE / BERIPIKAHIN ANG CLEARANCE</strong><br>
+          Scan to check the status of this Barangay Clearance. / I-scan upang tingnan ang katayuan ng Barangay Clearance na ito.<br>
+          Fingerprint / Fingerprint: <span class="verify-fingerprint"><?= h($fingerprintShort) ?></span>
+        </div>
+      </div>
+      <?php endif; ?>
     </section>
   </div>
 </div>
+<?php if ($verifyUrl !== ""): ?>
+<script src="../assets/vendor/qrcode.min.js"></script>
+<script>
+(() => {
+  const box = document.getElementById("verify-qr");
+  if (!box || typeof window.QRCode !== "function") return;
+  new window.QRCode(box, {
+    text: box.getAttribute("data-url") || "",
+    width: 320,
+    height: 320,
+    correctLevel: window.QRCode.CorrectLevel.L
+  });
+})();
+</script>
+<?php endif; ?>
 </body>
 </html>

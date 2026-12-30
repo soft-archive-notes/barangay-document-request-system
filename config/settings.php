@@ -18,6 +18,8 @@ function barangay_settings_defaults(): array {
         "secretary_name" => "SAMPLE SECRETARY",
         "treasurer_name" => "SAMPLE TREASURER",
         "watermark_enabled" => "1",
+        "app_base_url" => "",
+        "verification_hmac_key" => "",
     ];
 }
 
@@ -76,6 +78,24 @@ function settings_validate_input(array $input): array {
         $clean[$key] = $value;
     }
 
+    $baseUrl = trim((string) ($input["app_base_url"] ?? ""));
+    if ($baseUrl !== "") {
+        $parts = filter_var($baseUrl, FILTER_VALIDATE_URL) ? parse_url($baseUrl) : false;
+        if (mb_strlen($baseUrl) > 200
+            || !$parts
+            || strtolower((string) ($parts["scheme"] ?? "")) !== "https"
+            || empty($parts["host"])
+            || isset($parts["user"])
+            || isset($parts["pass"])
+            || isset($parts["query"])
+            || isset($parts["fragment"])) {
+            $errors[] = "Official site URL must be a valid HTTPS address without credentials, query, or fragment. / Ang opisyal na URL ay dapat wastong HTTPS address na walang credential, query, o fragment.";
+        } else {
+            $baseUrl = rtrim($baseUrl, "/");
+        }
+    }
+    $clean["app_base_url"] = $baseUrl;
+
     $membersRaw = str_replace(["\r\n", "\r"], "\n", (string) ($input["council_members"] ?? ""));
     $members = setting_lines($membersRaw);
     if (count($members) > 20) {
@@ -99,6 +119,7 @@ function settings_validate_input(array $input): array {
     }
     $clean["watermark_enabled"] = $watermark;
 
+    // The signing key is server-managed and must never be accepted from the form.
     return [$clean, $errors];
 }
 

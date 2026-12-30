@@ -8,7 +8,9 @@ Run on a local/staging database with synthetic data first, never with real resid
 ./tests/run.sh
 ```
 
-Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark confirmation, CSV formula protection, clearance scope configuration, inert placeholders: no verification columns in `schema.sql` and no lookup in `verify.php`).
+Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendored JS, and all unit checks pass (rate limiting/IP trust, office status, password policy, username validation, settings validation/watermark confirmation, CSV formula protection, clearance scope, signed verification helpers, key-field handling, and public privacy protections).
+
+For database behavior, use a separate local/test database with synthetic records. Follow `docs/MIGRATION.md` to create it and exercise both an older schema without verification columns and a migrated schema. Never use the live database for these checks.
 
 ## Manual regression — public and staff flows
 
@@ -84,18 +86,19 @@ Expected: PHP lint passes for every PHP file, Node syntax checks pass for vendor
 | 48 | Camera/scanner | Works only over HTTPS with permission; manual entry still works if denied |
 | 49 | Session cookie | `HttpOnly`, `Secure` over HTTPS, `SameSite=Lax`, no JS access |
 
-## Placeholder checks (Coming soon)
+## Signed QR verification checks (local/test database)
 
 | # | Test | Steps | Expected |
 |---|---|---|---|
-| 50 | Placeholder settings section | Open Barangay Settings | Shows "Certificate Verification & Signature" with a **Coming soon** badge and explanatory note; no site URL field, no signature file input, no remove checkbox |
-| 51 | Placeholder settings cannot save future fields | Craft POST with `app_base_url` / `captain_signature_file` | Normal settings save; future fields ignored and not stored; no error |
-| 52 | Placeholder verify page | Open `verify.php` with no code, random code, or `?code=` values | Same "Certificate verification is not available yet." page; no personal data; no DB error even on standard schema; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer` |
-| 53 | Certificate has no verification block yet | Open approved clearance | Certificate prints normally with title, reference, wording, captain name; no certificate QR block, no signature image, no fingerprint |
-| 54 | No migration needed | Use a standard current database/schema without verification columns; submit, approve, print, track, save settings | All flows work with no missing-column errors |
-| 55 | Non-clearance rows hidden | With a reused database containing another document type row, open dashboard/list/lookup/track/certificate | Non-clearance row does not appear; certificate for that id returns 404; no errors |
-| 56 | Deploy preserves server files | Upload with clean zip or `deploy.sh` after server has `config/database.php`, `staff/seal.png`, `staff/bagong.png` | Preserved; local tests/docs/secrets not uploaded; `verify.php` placeholder and `config/document.php` included |
-| 57 | Capstone demo notice | Open the public request form, Track a Request, verify.php, and staff login/dashboard | Bilingual notice "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." is visible on each page; no "Republic of the Philippines" header on the request form and no "Official Certificate Verification" label on verify.php |
+| 50 | Pre-migration graceful fallback | Use an older local schema with none of the five verification columns; approve and print a clearance, then open `verify.php` | Approval and printing still work without a QR; verifier shows setup pending, with no missing-column error; revocation is unavailable |
+| 51 | Additive migration | On a disposable local database only, apply the exact migration from `docs/MIGRATION.md`; inspect `DESCRIBE requests` and indexes | Five verification columns and unique index exist; existing request rows remain intact |
+| 52 | Signing key preservation | Save Barangay Settings after a verification key exists; submit a crafted settings POST containing `verification_hmac_key` | Other valid settings save; existing key stays unchanged; key is absent from page HTML and never accepted from form input |
+| 53 | Signed QR issuance | Approve a synthetic clearance and print it with the local HTTPS/canonical URL configured | Certificate has a QR URL with a 64-hex code and HMAC signature plus a short fingerprint; reloading the same approved certificate does not rotate code/fingerprint |
+| 54 | Signature and fingerprint validation | Open the QR, then alter or remove `code`/`sig`; alter a fingerprint-bound certificate field in the test DB | Correct signed link returns valid; malformed/tampered signature, unknown code, or mismatched fingerprint returns generic not-verified output |
+| 55 | Public privacy | Verify a valid and a revoked synthetic clearance; inspect rendered HTML and response | Only masked first initial + surname, issue date, short fingerprint, and valid/revoked status are shown. No full name, address, birthdate, or revocation reason appears |
+| 56 | Admin-only revocation | As admin, revoke an approved QR with a reason; repeat as staff; submit without CSRF token and with blank/overlong reason | Admin + valid CSRF + valid reason revokes once; staff and invalid CSRF are rejected; blank/overlong reason is rejected; reason is stored for staff but absent publicly |
+| 57 | Scope and unsupported features | Try to issue/verify a non-clearance row; inspect settings and schema | Only Barangay Clearance can be issued/verified. No tombstones/purge or signature image upload is present |
+| 58 | Capstone demo notice | Open the public request form, Track a Request, verify.php, and staff login/dashboard | Bilingual notice "Student capstone project. Not an official government website. Demo only: use sample data. Do not enter real personal information." is visible on each page; no "Republic of the Philippines" header on the request form and no "Official Certificate Verification" label on verify.php |
 
 ## Sign-off
 
